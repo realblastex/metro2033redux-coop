@@ -29,6 +29,7 @@
 #include "imgui_impl_dx11.h"
 #include "imgui_internal.h"  // font loader and user texture interfaces
 #include "lan.h"
+#include "lang.h"
 #include "logger.h"
 #include "presence.h"
 #include "status.h"
@@ -58,20 +59,39 @@ static uint8_t* g_input = nullptr;  // the engine's input object
 static std::string g_ini;
 
 // Story levels in order, with the titles the game shows while it loads them. chapter: the level opens this chapter.
-static const struct { const char *id, *name; int chapter; } kLevels[] = {
-    {"l00_intro", "PROLOGUE"}, {"l01_hunter", "8 DAYS EARLIER"}, {"l02_exhibition", "LET THE JOURNEY BEGIN", 1}, {"l03_chase", "CHASE"},
-    {"l04_riga", "BOURBON", 2}, {"l05_lost_tunnel", "LOST TUNNELS"}, {"l08_market", "MARKET"}, {"l09_dead_city_1", "DEAD CITY"},
-    {"l11_dry", "KHAN", 3}, {"l12_ghosts", "GHOSTS"}, {"l14_cursed", "CURSED"}, {"l15_armory", "ARMORY"},
-    {"l16_frontline", "WAR", 4}, {"l17_trolley_combat", "TROLLEY COMBAT"}, {"l18_depot", "DEPOT"}, {"l19_defence", "DEFENSE"},
-    {"l21_nazi_outpost", "OUTPOST"}, {"l22_black", "BLACK STATION"},
-    {"l23_polis", "HOPE", 5}, {"l24_alley", "ALLEY"}, {"l26_depository", "DEPOSITORY"}, {"l27_archives", "ARCHIVES"},
-    {"l28_driving", "DRIVING TO SPARTA"},
-    {"l30_darkstar", "D6", 6}, {"l32_cave", "DUNGEON"}, {"l33_d6", "D6"},
-    {"l36_ostankino", "TOWER", 7},
+static const struct { const char *id, *name, *name_ru; int chapter; } kLevels[] = {
+    {"l00_intro", "PROLOGUE", "ПРОЛОГ"},
+    {"l01_hunter", "8 DAYS EARLIER", "ЗА 8 ДНЕЙ ДО ЭТОГО"},
+    {"l02_exhibition", "LET THE JOURNEY BEGIN", "НАЧАЛО ПУТИ", 1},
+    {"l03_chase", "CHASE", "ПОГОНЯ"},
+    {"l04_riga", "BOURBON", "БУРБОН", 2},
+    {"l05_lost_tunnel", "LOST TUNNELS", "ЗАБРОШЕННЫЕ ТУННЕЛИ"},
+    {"l08_market", "MARKET", "БАЗАР"},
+    {"l09_dead_city_1", "DEAD CITY", "МЁРТВЫЙ ГОРОД"},
+    {"l11_dry", "KHAN", "ХАН", 3},
+    {"l12_ghosts", "GHOSTS", "ПРИЗРАКИ"},
+    {"l14_cursed", "CURSED", "ПРОКЛЯТАЯ"},
+    {"l15_armory", "ARMORY", "КУЗНЕЦКИЙ МОСТ"},
+    {"l16_frontline", "WAR", "ВОЙНА", 4},
+    {"l17_trolley_combat", "TROLLEY COMBAT", "БОЙ НА ДРЕЗИНЕ"},
+    {"l18_depot", "DEPOT", "ДЕПО"},
+    {"l19_defence", "DEFENSE", "ОБОРОНА"},
+    {"l21_nazi_outpost", "OUTPOST", "ФОРПОСТ"},
+    {"l22_black", "BLACK STATION", "ЧЁРНАЯ"},
+    {"l23_polis", "HOPE", "НАДЕЖДА", 5},
+    {"l24_alley", "ALLEY", "АЛЛЕЯ"},
+    {"l26_depository", "DEPOSITORY", "КНИГОХРАНИЛИЩЕ"},
+    {"l27_archives", "ARCHIVES", "АРХИВЫ"},
+    {"l28_driving", "DRIVING TO SPARTA", "НА СПАРТУ"},
+    {"l30_darkstar", "D6", "Д6", 6},
+    {"l32_cave", "DUNGEON", "ПОДЗЕМЕЛЬЕ"},
+    {"l33_d6", "D6", "Д6"},
+    {"l36_ostankino", "TOWER", "БАШНЯ", 7},
 };
-static std::string chapter_name(int chapter) { return chapter ? "CHAPTER " + std::to_string(chapter) : ""; }
+static const char* level_title(int i) { return is_ru() ? kLevels[i].name_ru : kLevels[i].name; }
+static std::string chapter_name(int chapter) { return chapter ? std::string(tr("CHAPTER ", "ГЛАВА ")) + std::to_string(chapter) : ""; }
 static std::string level_name(const std::string& id) {
-    for (auto& l : kLevels) if (id == l.id) return l.name;
+    for (auto& l : kLevels) if (id == l.id) return is_ru() ? l.name_ru : l.name;
     return id;
 }
 
@@ -448,8 +468,8 @@ static void slide(float x, bool dark) {
     const ImVec2 arrow = px(x + 34, kTop + 9.5f);
     const float s = g_scale;
     g_dl->AddTriangleFilled(ImVec2(arrow.x, arrow.y), ImVec2(arrow.x + 10 * s, arrow.y - 4 * s), ImVec2(arrow.x + 10 * s, arrow.y + 4 * s), color(kText));
-    text(x + 60, kTop + 3, 13, color(kText), "CO-OP");
-    text(x + 122, kTop + 3, 13, color(0x434C54), dark ? "SLIDE 002.B" : "SLIDE 002.A");
+    text(x + 60, kTop + 3, 13, color(kText), tr("CO-OP", "КООП"));
+    text(x + 122, kTop + 3, 13, color(0x434C54), dark ? tr("SLIDE 002.B", "СЛАЙД 002.Б") : tr("SLIDE 002.A", "СЛАЙД 002.А"));
     if (!dark) return;
     box(x + 18, kTop + 27, kCardW - 36, kCardH - 47, color(kBlack, .98f));
     dirt(x + 18, kTop + 27, kCardW - 36, kCardH - 47, color(0xA9B7C4, .3f));
@@ -581,16 +601,16 @@ static int64_t save_time(const std::string& name) {  // 0: there is none
 
 // How hard the story is: the choices of the game's own NEW GAME menu, with its numbers.
 struct Rules { int difficulty = 1; bool survival = false; };
-static const struct { int value; const char *name, *about; } kDifficulties[] = {
-    {1, "NORMAL", "A fight that forgives a mistake or two."},
-    {2, "HARDCORE", "Every shot at you is meant, and supplies run short."},
-    {4, "RANGER", "No crosshair and hardly any display. A few hits kill you, and your enemies too."},
-    {5, "RANGER HARDCORE", "As RANGER, with even less to find and no help on the screen at all."}};
+static const struct { int value; const char *name, *name_ru, *about, *about_ru; } kDifficulties[] = {
+    {1, "NORMAL", "НОРМАЛЬНО", "A fight that forgives a mistake or two.", "Бой, который прощает пару ошибок."},
+    {2, "HARDCORE", "ХАРДКОР", "Every shot at you is meant, and supplies run short.", "Каждый выстрел в вас опасен, припасов не хватает."},
+    {4, "RANGER", "РЕЙНДЖЕР", "No crosshair and hardly any display. A few hits kill you, and your enemies too.", "Без прицела и почти без интерфейса. Пара попаданий убивает и вас, и врагов."},
+    {5, "RANGER HARDCORE", "РЕЙНДЖЕР ХАРДКОР", "As RANGER, with even less to find and no help on the screen at all.", "Как РЕЙНДЖЕР, но припасов ещё меньше и на экране вообще нет подсказок."}};
 static std::string difficulty_name(int value) {
-    for (auto& d : kDifficulties) if (d.value == value) return d.name;
-    return !value ? "EASY" : value == 3 ? "RANGER EASY" : "";  // the game has these two, but offers them nowhere
+    for (auto& d : kDifficulties) if (d.value == value) return is_ru() ? d.name_ru : d.name;
+    return !value ? tr("EASY", "ЛЁГКАЯ") : value == 3 ? tr("RANGER EASY", "РЕЙНДЖЕР ЛЁГКАЯ") : "";  // the game has these two, but offers them nowhere
 }
-static const char* style_name(bool survival) { return survival ? "SURVIVAL" : "SPARTAN"; }
+static const char* style_name(bool survival) { return survival ? tr("SURVIVAL", "ВЫЖИВАНИЕ") : tr("SPARTAN", "СПАРТАНЕЦ"); }
 static std::string rules_name(int difficulty, bool survival) {  // "HARDCORE, SURVIVAL"; "" for a save from before we wrote it down
     const std::string name = difficulty_name(difficulty);
     return name.empty() ? "" : name + ", " + style_name(survival);
@@ -687,9 +707,9 @@ static std::string pick_rules(const Pick& p, const CoopStatus& st) {
 static std::string pick_name(const Pick& p, const CoopStatus& st) {
     switch (p.kind) {
         case Pick::Here: return level_name(st.level);
-        case Pick::Checkpoint: return "LAST CHECKPOINT" + (checkpoint().level.empty() ? "" : ": " + level_name(checkpoint().level));
-        case Pick::GameMenu: return "FROM THE GAME'S MENU";
-        default: return (p.level ? "" : "NEW GAME: ") + std::string(kLevels[p.level].name);
+        case Pick::Checkpoint: return std::string(tr("LAST CHECKPOINT", "ПОСЛЕДНЯЯ ТОЧКА")) + (checkpoint().level.empty() ? "" : ": " + level_name(checkpoint().level));
+        case Pick::GameMenu: return tr("FROM THE GAME'S MENU", "ИЗ МЕНЮ ИГРЫ");
+        default: return (p.level ? "" : tr("NEW GAME: ", "НОВАЯ ИГРА: ")) + std::string(level_title(p.level));
     }
 }
 // wait: the level stands still at its start until the partner is in.
@@ -728,125 +748,148 @@ static bool in_lobby(const CoopStatus& st) { return st.phase == CoopPhase::Waiti
 
 static const char* phase_text(const CoopStatus& st) {
     switch (st.phase) {
-        case CoopPhase::Connecting: return "CONNECTING";
-        case CoopPhase::Loading: return "LOADING";
-        case CoopPhase::Waiting: return in_lobby(st) ? "WAITING FOR A PARTNER" : st.partner_paused ? "PARTNER PAUSED" : "PARTNER IS LOADING";
-        case CoopPhase::Hosting: return "WAITING FOR A PARTNER";
-        case CoopPhase::Playing: return "IN GAME";
-        default: return "STARTS WITH YOUR LEVEL";
+        case CoopPhase::Connecting: return tr("CONNECTING", "ПОДКЛЮЧЕНИЕ");
+        case CoopPhase::Loading: return tr("LOADING", "ЗАГРУЗКА");
+        case CoopPhase::Waiting: return in_lobby(st) ? tr("WAITING FOR A PARTNER", "ОЖИДАНИЕ НАПАРНИКА") : st.partner_paused ? tr("PARTNER PAUSED", "НАПАРНИК НА ПАУЗЕ") : tr("PARTNER IS LOADING", "НАПАРНИК ЗАГРУЖАЕТСЯ");
+        case CoopPhase::Hosting: return tr("WAITING FOR A PARTNER", "ОЖИДАНИЕ НАПАРНИКА");
+        case CoopPhase::Playing: return tr("IN GAME", "В ИГРЕ");
+        default: return tr("STARTS WITH YOUR LEVEL", "НАЧНЁТСЯ С ВАШЕГО УРОВНЯ");
     }
 }
 
 // The game's window and mouse, and what friends see. The ini keeps it, and the game's user.cfg the window.
 static void page_settings() {
-    begin_page("SETTINGS");
+    begin_page(tr("SETTINGS", "НАСТРОЙКИ"));
     const bool epic = GetModuleHandleA("EOSSDK-Win64-Shipping.dll");
     int about = 0;  // which row is selected, for the detail card
     const auto here = [&](int id) { if (g_row == g_sel) about = id; };
     const auto toggle = [](const char* label, const char* key, std::atomic<bool>& on) {
-        if (!row(label, on ? "ON" : "OFF")) return;
+        if (!row(label, on ? tr("ON", "ВКЛ") : tr("OFF", "ВЫКЛ"))) return;
         on = !on;
         WritePrivateProfileStringA("coop", key, on ? "true" : "false", g_ini.c_str());
     };
-    note("SCREEN AND MOUSE", true);
+    note(tr("SCREEN AND MOUSE", "ЭКРАН И МЫШЬ"), true);
     const Display display = display_mode();
     here(0);
-    if (row("DISPLAY", display == Display::Fullscreen ? "FULL SCREEN" : display == Display::Borderless ? "BORDERLESS" : "WINDOW")) display_set((Display)(((int)display + 1) % 3));
+    if (row(tr("DISPLAY", "ЭКРАН"), display == Display::Fullscreen ? tr("FULL SCREEN", "ПОЛНЫЙ ЭКРАН") : display == Display::Borderless ? tr("BORDERLESS", "БЕЗ РАМКИ") : tr("WINDOW", "ОКНО"))) display_set((Display)(((int)display + 1) % 3));
     here(1);
-    if (row("FIELD OF VIEW", std::to_string(fov()))) fov_set(fov() >= 110 ? 80 : (fov() / 10 + 1) * 10);
+    if (row(tr("FIELD OF VIEW", "ПОЛЕ ЗРЕНИЯ"), std::to_string(fov()))) fov_set(fov() >= 110 ? 80 : (fov() / 10 + 1) * 10);
     here(2);
-    if (row("RAW MOUSE", raw_mouse() ? "ON" : "OFF")) raw_mouse_set(!raw_mouse());
-    note("SHOW FRIENDS WHAT YOU PLAY", true);
+    if (row(tr("RAW MOUSE", "RAW ВВОД"), raw_mouse() ? tr("ON", "ВКЛ") : tr("OFF", "ВЫКЛ"))) raw_mouse_set(!raw_mouse());
+    here(5);
+    if (row(tr("LANGUAGE", "ЯЗЫК"), lang_name(current_lang()))) lang_set(is_ru() ? Lang::En : Lang::Ru, g_ini);
+    note(tr("SHOW FRIENDS WHAT YOU PLAY", "ПОКАЗЫВАТЬ ДРУЗЬЯМ, ВО ЧТО ИГРАЕТЕ"), true);
     here(3);
     toggle("DISCORD", "discord_status", g_show_discord);
     here(4);
     if (epic) toggle("EPIC GAMES", "epic_status", g_show_epic);
     else if (!saves_are_files()) toggle("STEAM", "steam_status", g_show_steam);  // GOG's version has neither
-    if (end_page("CHANGE", "BACK")) go(P_MAIN);
+    if (end_page(tr("CHANGE", "ИЗМЕНИТЬ"), tr("BACK", "НАЗАД"))) go(P_MAIN);
 
+    if (about == 5) {
+        detail(tr("LANGUAGE", "ЯЗЫК"));
+        para(tr("Language of the co-op menu, notices and friend status. Changes apply immediately and are saved in metro_coop.ini.",
+                "Язык кооп-меню, уведомлений и статуса для друзей. Меняется сразу и сохраняется в metro_coop.ini."));
+        return;
+    }
     if (about < 3) {
-        detail(about == 0 ? "DISPLAY" : about == 1 ? "FIELD OF VIEW" : "RAW MOUSE");
-        para(about == 1 ? "How much you see from side to side, in degrees on a 16:9 screen; a wider screen shows more. The game's own is 80. Above it you see where the sleeve ends when you aim a revolver."
-             : about == 2 ? "On: the view turns exactly as far as you move the mouse. Off: as the game does it, with a little smoothing, and with acceleration once the sensitivity is above the middle."
-             : display == Display::Fullscreen ? "The game has the screen for itself. Switching to other programs takes a moment."
-             : display == Display::Borderless ? "Looks like full screen, in the size of your screen, and you switch to other programs at once."
-                                              : "A window with a frame. Its size is the resolution in the game's own options.");
-        if (!about) para("Alt+Enter switches to a window and back.");
+        detail(about == 0 ? tr("DISPLAY", "ЭКРАН") : about == 1 ? tr("FIELD OF VIEW", "ПОЛЕ ЗРЕНИЯ") : tr("RAW MOUSE", "RAW ВВОД"));
+        para(about == 1 ? tr("How much you see from side to side, in degrees on a 16:9 screen; a wider screen shows more. The game's own is 80. Above it you see where the sleeve ends when you aim a revolver.",
+                             "Угол обзора по горизонтали на экране 16:9; на более широком экране видно больше. Стандарт игры — 80. Выше видно край рукава при прицеливании из револьвера.")
+             : about == 2 ? tr("On: the view turns exactly as far as you move the mouse. Off: as the game does it, with a little smoothing, and with acceleration once the sensitivity is above the middle.",
+                               "Вкл: камера поворачивается ровно на движение мыши. Выкл: как в самой игре, со сглаживанием и ускорением выше средней чувствительности.")
+             : display == Display::Fullscreen ? tr("The game has the screen for itself. Switching to other programs takes a moment.",
+                                                   "Игра занимает весь экран. Переключение в другие программы занимает момент.")
+             : display == Display::Borderless ? tr("Looks like full screen, in the size of your screen, and you switch to other programs at once.",
+                                                   "Выглядит как полный экран, но позволяет мгновенно переключаться в другие программы.")
+                                              : tr("A window with a frame. Its size is the resolution in the game's own options.",
+                                                   "Окно с рамкой. Размер задаётся разрешением в настройках самой игры."));
+        if (!about) para(tr("Alt+Enter switches to a window and back.", "Alt+Enter переключает окно и полный экран."));
         return;
     }
     const bool store = about == 4;
     detail(!store ? "DISCORD" : epic ? "EPIC GAMES" : "STEAM");
-    para(!store ? "Your profile shows your level, co-op or single player, how many players are in, and how long you have been playing."
-         : epic ? "Your friends on Epic Games see your level, co-op or single player, and how many players are in."
-                : "A friend who right-clicks your name and picks \"View game info\" sees your level, co-op or single player, and how many players are in. The friends list itself only "
-                  "says which game you play: Steam takes such texts from a game's publisher alone.");
+    para(!store ? tr("Your profile shows your level, co-op or single player, how many players are in, and how long you have been playing.",
+                     "В профиле показываются уровень, режим (кооп или соло), число игроков и время в игре.")
+         : epic ? tr("Your friends on Epic Games see your level, co-op or single player, and how many players are in.",
+                     "Друзья в Epic Games видят ваш уровень, режим и число игроков.")
+                : tr("A friend who right-clicks your name and picks \"View game info\" sees your level, co-op or single player, and how many players are in. The friends list itself only "
+                     "says which game you play: Steam takes such texts from a game's publisher alone.",
+                     "Друг может нажать правой кнопкой на ваш ник и выбрать «О игре», чтобы увидеть уровень, режим и число игроков. В общем списке друзей видно только название игры — ограничение Steam."));
     if (!(!store ? g_show_discord : epic ? g_show_epic : g_show_steam))
-        para(store ? "Off: friends only see which game you play." : "Off: the mod tells Discord nothing. Discord may still show the game by itself.");
-    else if (const std::string now = presence_text(); !now.empty()) para("Now: " + now);
+        para(store ? tr("Off: friends only see which game you play.", "Выкл: друзья видят только название игры.")
+                   : tr("Off: the mod tells Discord nothing. Discord may still show the game by itself.", "Выкл: мод ничего не передаёт в Discord."));
+    else if (const std::string now = presence_text(); !now.empty()) para(std::string(tr("Now: ", "Сейчас: ")) + now);
 }
-constexpr char kAboutSettings[] = "Full screen, borderless or a window, field of view, raw mouse, and whether your friends see what you play.";
+static const char* about_settings() {
+    return tr("Full screen, borderless or a window, field of view, raw mouse, language, and whether your friends see what you play.",
+              "Режим экрана, поле зрения, RAW ввод, язык и статус для друзей.");
+}
 
 // What happens when a player dies is the host's choice. The ini keeps it.
-static const char* rule_name(bool revive) { return revive ? "REVIVE" : "CHECKPOINT"; }
+static const char* rule_name(bool revive) { return revive ? tr("REVIVE", "ОЖИВЛЕНИЕ") : tr("CHECKPOINT", "КОНТРОЛЬНАЯ ТОЧКА"); }
 static bool rule_row() {  // true: it is selected
     const bool selected = g_row == g_sel, on = !engine_revive();
-    if (row("IF ONE DIES", rule_name(!on))) {
+    if (row(tr("IF ONE DIES", "ПРИ СМЕРТИ"), rule_name(!on))) {
         engine_set_revive(on);
         WritePrivateProfileStringA("coop", "revive", on ? "true" : "false", g_ini.c_str());
     }
     return selected;
 }
 static std::string about_rule() {
-    return engine_revive() ? "Who is shot goes down instead of dying, and there are " + std::to_string(kDownSeconds) + " seconds to help them up. If nobody comes, all of you go back to the last checkpoint."
-                           : "As in the story: when one of you dies, all of you go back to the last checkpoint.";
+    return engine_revive() ? std::string(tr("Who is shot goes down instead of dying, and there are ", "Поверженный игрок падает, но не погибает: есть ")) + std::to_string(kDownSeconds) +
+                                 tr(" seconds to help them up. If nobody comes, all of you go back to the last checkpoint.", " сек., чтобы поднять его. Если никто не успеет, все вернутся к контрольной точке.")
+                           : tr("As in the story: when one of you dies, all of you go back to the last checkpoint.", "Как в сюжете: если один погибает, все возвращаются к последней контрольной точке.");
 }
 
 static void page_session(const CoopStatus& st) {
-    begin_page(st.host || g_hosting ? "YOU ARE HOSTING" : "YOU JOINED A GAME");
+    begin_page(st.host || g_hosting ? tr("YOU ARE HOSTING", "ВЫ — ХОСТ") : tr("YOU JOINED A GAME", "ВЫ В ИГРЕ"));
     const bool lobby = in_lobby(st);
     const bool invite = st.host && st.players < st.places && (has_lobby() ? !lobby_full() : steam_problem().empty());
     int about = 0;  // which row is selected, for the detail card
     auto item = [&](int id, const std::string& label, bool enabled = true) { if (g_row == g_sel) about = id; return row(label, "", enabled); };
     // first, so that a key pressed too often on the loading screen starts nothing
-    if (lobby) item(5, "WAITING" + dots(), false);
-    else if (item(0, "RESUME")) g_open = false;
-    if (st.phase == CoopPhase::Waiting && item(1, lobby ? "START WITHOUT PARTNER" : "GO ON WITHOUT WAITING")) { coop_run("@nowait"); g_open = false; }
-    if (st.phase == CoopPhase::Playing && item(2, "GO TO MY PARTNER")) { coop_run("@tohost"); g_open = false; }
-    if (invite && item(3, "INVITE FRIENDS")) {
+    if (lobby) item(5, std::string(tr("WAITING", "ОЖИДАНИЕ")) + dots(), false);
+    else if (item(0, tr("RESUME", "ПРОДОЛЖИТЬ"))) g_open = false;
+    if (st.phase == CoopPhase::Waiting && item(1, lobby ? tr("START WITHOUT PARTNER", "НАЧАТЬ БЕЗ НАПАРНИКА") : tr("GO ON WITHOUT WAITING", "НЕ ЖДАТЬ"))) { coop_run("@nowait"); g_open = false; }
+    if (st.phase == CoopPhase::Playing && item(2, tr("GO TO MY PARTNER", "К НАПАРНИКУ"))) { coop_run("@tohost"); g_open = false; }
+    if (invite && item(3, tr("INVITE FRIENDS", "ПРИГЛАСИТЬ ДРУЗЕЙ"))) {
         if (!has_lobby()) steam_create_lobby();  // hosted over LAN / DIRECT IP so far
         go(P_INVITE);
     }
     if (st.host && rule_row()) about = 7;
-    if (item(6, "SETTINGS")) go(P_SETTINGS);
-    if (item(4, "LEAVE THE SESSION")) go(P_LEAVE);
-    if (end_page("SELECT", "CLOSE")) g_open = false;
+    if (item(6, tr("SETTINGS", "НАСТРОЙКИ"))) go(P_SETTINGS);
+    if (item(4, tr("LEAVE THE SESSION", "ПОКИНУТЬ СЕССИЮ"))) go(P_LEAVE);
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("CLOSE", "ЗАКРЫТЬ"))) g_open = false;
 
-    detail("SESSION");
-    fact("STATUS", phase_text(st));
-    if (!st.level.empty()) fact("LEVEL", level_name(st.level));
-    fact("PLAYERS", std::to_string(st.players) + " OF " + std::to_string(st.places));
-    if (st.players > 1 && st.ping_ms >= 0) fact(st.players > 2 ? "HIGHEST PING" : "PARTNER PING", std::to_string(st.ping_ms) + " MS");
-    if (st.players > 1) fact("CHAT", "ENTER");
-    if (st.difficulty >= 0) fact("DIFFICULTY", difficulty_name(st.difficulty)), fact("PLAY STYLE", style_name(st.survival));
-    if (st.host || st.players > 1) fact("IF ONE DIES", rule_name(st.revive));
+    detail(tr("SESSION", "СЕССИЯ"));
+    fact(tr("STATUS", "СТАТУС"), phase_text(st));
+    if (!st.level.empty()) fact(tr("LEVEL", "УРОВЕНЬ"), level_name(st.level));
+    fact(tr("PLAYERS", "ИГРОКИ"), std::to_string(st.players) + tr(" OF ", " ИЗ ") + std::to_string(st.places));
+    if (st.players > 1 && st.ping_ms >= 0) fact(st.players > 2 ? tr("HIGHEST PING", "МАКС. ПИНГ") : tr("PARTNER PING", "ПИНГ НАПАРНИКА"), std::to_string(st.ping_ms) + tr(" MS", " МС"));
+    if (st.players > 1) fact(tr("CHAT", "ЧАТ"), "ENTER");
+    if (st.difficulty >= 0) fact(tr("DIFFICULTY", "СЛОЖНОСТЬ"), difficulty_name(st.difficulty)), fact(tr("PLAY STYLE", "СТИЛЬ ИГРЫ"), style_name(st.survival));
+    if (st.host || st.players > 1) fact(tr("IF ONE DIES", "ПРИ СМЕРТИ"), rule_name(st.revive));
     static std::string own;
     static uint64_t next = 0;
     if (GetTickCount64() >= next) { own = lan_own_address(); next = GetTickCount64() + 5000; }
-    if (st.host && (!has_lobby() || st.places > 2) && !own.empty()) fact("ADDRESS", own);
+    if (st.host && (!has_lobby() || st.places > 2) && !own.empty()) fact(tr("ADDRESS", "АДРЕС"), own);
     g_detail_y += 12;
-    if (about == 5) para("Waiting for your partner. The level starts when they are in.");
-    if (about == 1) para(lobby ? "The level starts now. Your partner can still join later." : "Your partner is still loading or has paused. The game goes on without them.");
-    else if (about == 2) para("Moves you next to your partner. Use it when you are stuck or left behind.");
-    else if (about == 4) para("Ends the co-op session and goes back to the main menu.");
-    else if (about == 3) para("There is a free place. A friend who accepts your invite gets right into this level.");
-    else if (about == 6) para(kAboutSettings);
+    if (about == 5) para(tr("Waiting for your partner. The level starts when they are in.", "Ожидание напарника. Уровень начнётся, когда он зайдёт."));
+    if (about == 1) para(lobby ? tr("The level starts now. Your partner can still join later.", "Уровень начнётся сейчас. Напарник сможет зайти позже.")
+                               : tr("Your partner is still loading or has paused. The game goes on without them.", "Напарник ещё загружается или на паузе. Игра пойдёт дальше."));
+    else if (about == 2) para(tr("Moves you next to your partner. Use it when you are stuck or left behind.", "Переносит вас к напарнику, если вы застряли или отстали."));
+    else if (about == 4) para(tr("Ends the co-op session and goes back to the main menu.", "Завершает кооп-сессию и возвращает в главное меню."));
+    else if (about == 3) para(tr("There is a free place. A friend who accepts your invite gets right into this level.", "Есть свободное место. Приглашённый друг сразу попадёт на этот уровень."));
+    else if (about == 6) para(about_settings());
     else if (about == 7) para(about_rule());
-    else if (st.host && st.players < 2 && partner()) para(partner()->name + " is on the way into your level.");
+    else if (st.host && st.players < 2 && partner()) para(partner()->name + tr(" is on the way into your level.", " подключается к вашему уровню."));
     else if (has_lobby()) return;
-    else if (!st.host && g_hosting) para("Your partner can join as soon as your level runs.");
+    else if (!st.host && g_hosting) para(tr("Your partner can join as soon as your level runs.", "Напарник сможет подключиться, как только уровень загрузится."));
     else if (st.host && st.players < 2)
-        para("Your partner opens this menu and picks LAN / DIRECT IP, JOIN A GAME. On the same network your game is in the list. Over the "
-             "internet they need your public address, and your router must forward UDP port 1000 to this PC.");
+        para(tr("Your partner opens this menu and picks LAN / DIRECT IP, JOIN A GAME. On the same network your game is in the list. Over the "
+                "internet they need your public address, and your router must forward UDP port 1000 to this PC.",
+                "Напарник открывает это меню: «СЕТЬ / ПО IP» → «ПОДКЛЮЧИТЬСЯ». В локальной сети игра появится в списке. Через интернет нужен ваш внешний IP и проброшенный UDP порт 1000."));
 }
 
 // A list of friends changes by itself: the cursor stays on the same person, or on the same entry below the list. first: the row of
@@ -873,58 +916,66 @@ static void page_start(const CoopStatus& st) {
     std::erase_if(friends, [](const SteamFriend& f) { return !f.lobby; });
     const int create = level, first = create + 2;  // rows above the friends: RESUME, CREATE LOBBY and the heading
     if (problem.empty()) follow_person(friends, first, 2);
-    begin_page("PLAY WITH A PARTNER");
-    if (level && row("RESUME")) g_open = false;
-    if (row("CREATE LOBBY", "", problem.empty() && !loading)) steam_create_lobby();
+    begin_page(tr("PLAY WITH A PARTNER", "ИГРАТЬ С НАПАРНИКОМ"));
+    if (level && row(tr("RESUME", "ПРОДОЛЖИТЬ"))) g_open = false;
+    if (row(tr("CREATE LOBBY", "СОЗДАТЬ ЛОББИ"), "", problem.empty() && !loading)) steam_create_lobby();
     if (!problem.empty()) note(problem);
     else {
-        note("FRIENDS PLAYING CO-OP", true);
-        for (auto& f : friends) if (row(f.name, "JOIN", !loading)) steam_join_lobby(f.lobby);
-        if (friends.empty()) note("Nobody right now");
+        note(tr("FRIENDS PLAYING CO-OP", "ДРУЗЬЯ В КООПЕ"), true);
+        for (auto& f : friends) if (row(f.name, tr("JOIN", "ВОЙТИ"), !loading)) steam_join_lobby(f.lobby);
+        if (friends.empty()) note(tr("Nobody right now", "Сейчас никого"));
     }
     const bool on_lan = g_row == g_sel;
-    if (row("LAN / DIRECT IP")) go(P_LAN);
+    if (row(tr("LAN / DIRECT IP", "СЕТЬ / ПО IP"))) go(P_LAN);
     const bool on_settings = g_row == g_sel;
-    if (row("SETTINGS")) go(P_SETTINGS);
-    if (end_page("SELECT", "CLOSE")) g_open = false;
+    if (row(tr("SETTINGS", "НАСТРОЙКИ"))) go(P_SETTINGS);
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("CLOSE", "ЗАКРЫТЬ"))) g_open = false;
 
     if (const SteamFriend* f = selected_person(friends, first)) {
         detail(f->name);
-        para("Has a lobby with a free place. Join it, press ready, and the host starts the game.");
+        para(tr("Has a lobby with a free place. Join it, press ready, and the host starts the game.",
+                "Есть свободное место в лобби. Подключайтесь, нажмите «Готов», и хост запустит игру."));
     } else if (on_lan) {
-        detail("WITHOUT STEAM");
-        para("For two PCs on the same network. It works over the internet too, with the host's address and an open port.");
+        detail(tr("WITHOUT STEAM", "БЕЗ STEAM"));
+        para(tr("For two PCs on the same network. It works over the internet too, with the host's address and an open port.",
+                "Для локальной сети. Работает и через интернет по IP хоста с открытым портом."));
     } else if (on_settings) {
-        detail("SETTINGS");
-        para(kAboutSettings);
+        detail(tr("SETTINGS", "НАСТРОЙКИ"));
+        para(about_settings());
     } else if (g_sel == create) {
-        detail("CREATE LOBBY");
-        if (!problem.empty()) para("Without Steam you can still play together over LAN / DIRECT IP.");
+        detail(tr("CREATE LOBBY", "СОЗДАТЬ ЛОББИ"));
+        if (!problem.empty()) para(tr("Without Steam you can still play together over LAN / DIRECT IP.",
+                                      "Без Steam всё равно можно играть через «СЕТЬ / ПО IP»."));
         else {
-            para("A lobby for you and one or two friends. You choose what to play and invite them. When everybody is ready, you start the game.");
-            para("It runs over Steam. Nobody needs an address or an open port.");
+            para(tr("A lobby for you and one or two friends. You choose what to play and invite them. When everybody is ready, you start the game.",
+                    "Лобби для вас и 1–2 друзей. Выбирайте уровень, приглашайте и запускайте игру, когда все будут готовы."));
+            para(tr("It runs over Steam. Nobody needs an address or an open port.",
+                    "Работает через Steam. IP и проброс портов не нужны."));
         }
     } else {
-        detail("CO-OP");
-        para("Go on with your game.");
+        detail(tr("CO-OP", "КООП"));
+        para(tr("Go on with your game.", "Продолжить игру."));
     }
 }
 
 // Without Steam: host here, or join a game on the network or by its address.
 static void page_lan(const CoopStatus& st) {
     const bool level = st.phase == CoopPhase::Level, loading = st.phase == CoopPhase::Loading;
-    begin_page("LAN / DIRECT IP");
-    if (level && row("HOST THIS LEVEL")) host("@host");
-    if (row(level ? "HOST ANOTHER LEVEL" : "HOST A GAME", "", !loading)) go(P_HOST);
-    if (row("JOIN A GAME", "", !loading)) go(P_JOIN);
+    begin_page(tr("LAN / DIRECT IP", "СЕТЬ / ПО IP"));
+    if (level && row(tr("HOST THIS LEVEL", "СОЗДАТЬ НА ЭТОМ УРОВНЕ"))) host("@host");
+    if (row(level ? tr("HOST ANOTHER LEVEL", "ДРУГОЙ УРОВЕНЬ") : tr("HOST A GAME", "СОЗДАТЬ ИГРУ"), "", !loading)) go(P_HOST);
+    if (row(tr("JOIN A GAME", "ПОДКЛЮЧИТЬСЯ"), "", !loading)) go(P_JOIN);
     const bool on_rule = rule_row();
-    if (end_page("SELECT", "BACK")) go(P_MAIN);
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("BACK", "НАЗАД"))) go(P_MAIN);
 
-    detail("WITHOUT STEAM");
-    if (on_rule) para("Only when you host. " + about_rule());
-    else if (level && g_sel == 0) para("Your partner can join you right here, in the level you are playing now.");
-    else if (g_sel == (int)level) para("You play your story and your partner joins it. Go on from your last checkpoint or start a level you have reached.");
-    else para("Join your partner's story. Their game appears in a list if you are on the same network, or you type in their address.");
+    detail(tr("WITHOUT STEAM", "БЕЗ STEAM"));
+    if (on_rule) para(std::string(tr("Only when you host. ", "Только когда вы хост. ")) + about_rule());
+    else if (level && g_sel == 0) para(tr("Your partner can join you right here, in the level you are playing now.",
+                                          "Напарник сможет подключиться прямо на этот уровень."));
+    else if (g_sel == (int)level) para(tr("You play your story and your partner joins it. Go on from your last checkpoint or start a level you have reached.",
+                                          "Вы ведёте сюжет, а напарник подключается к вам. Можно продолжить с точки или выбрать открытый уровень."));
+    else para(tr("Join your partner's story. Their game appears in a list if you are on the same network, or you type in their address.",
+                 "Подключение к сюжету напарника. В одной сети игра появится в списке, иначе введите его IP."));
 }
 
 static void choose(const Pick& p) {
@@ -937,50 +988,57 @@ static void page_host(const CoopStatus& st) {
     const bool lobby = has_lobby(), here = lobby && st.phase == CoopPhase::Level;
     const Save save = checkpoint();
     auto begin = [&](int level) { g_begin = {Pick::Level, level, g_rules}; go(P_RULES); };
-    begin_page(lobby ? "WHAT TO PLAY" : "HOST A GAME");
-    if (here && row("THIS LEVEL")) choose({Pick::Here});
-    if (row("LAST CHECKPOINT", "", save.time != 0)) choose({Pick::Checkpoint});
-    if (row("NEW GAME")) begin(0);
-    if (row("USE THE GAME'S MENU")) choose({Pick::GameMenu});
+    begin_page(lobby ? tr("WHAT TO PLAY", "ЧТО ЗАПУСТИТЬ") : tr("HOST A GAME", "СОЗДАТЬ ИГРУ"));
+    if (here && row(tr("THIS LEVEL", "ЭТОТ УРОВЕНЬ"))) choose({Pick::Here});
+    if (row(tr("LAST CHECKPOINT", "ПОСЛЕДНЯЯ ТОЧКА"), "", save.time != 0)) choose({Pick::Checkpoint});
+    if (row(tr("NEW GAME", "НОВАЯ ИГРА"))) begin(0);
+    if (row(tr("USE THE GAME'S MENU", "ИЗ МЕНЮ ИГРЫ"))) choose({Pick::GameMenu});
     const std::vector<int>& levels = reached_levels();
-    for (int i : levels) if (row(kLevels[i].name, chapter_name(kLevels[i].chapter))) begin(i);
-    if (levels.size() < std::size(kLevels) - 1) note("More levels appear once you reach them");
-    if (end_page(lobby ? "SELECT" : "START", "BACK")) go(lobby ? P_MAIN : P_LAN);
+    for (int i : levels) if (row(level_title(i), chapter_name(kLevels[i].chapter))) begin(i);
+    if (levels.size() < std::size(kLevels) - 1) note(tr("More levels appear once you reach them", "Остальные уровни появятся по мере прохождения"));
+    if (end_page(lobby ? tr("SELECT", "ВЫБРАТЬ") : tr("START", "НАЧАТЬ"), tr("BACK", "НАЗАД"))) go(lobby ? P_MAIN : P_LAN);
 
     const int sel = g_sel - here;
     if (sel < 0) {
-        detail("THIS LEVEL");
-        fact("LEVEL", level_name(st.level));
+        detail(tr("THIS LEVEL", "ЭТОТ УРОВЕНЬ"));
+        fact(tr("LEVEL", "УРОВЕНЬ"), level_name(st.level));
         g_detail_y += 8;
-        para("Your partner joins you right here, in the level you are playing now.");
+        para(tr("Your partner joins you right here, in the level you are playing now.",
+                "Напарник подключится прямо сюда, на текущий уровень."));
     } else if (sel == 0) {
-        detail("LAST CHECKPOINT");
-        if (!save.time) { para("There is no saved checkpoint yet."); return; }
+        detail(tr("LAST CHECKPOINT", "ПОСЛЕДНЯЯ ТОЧКА"));
+        if (!save.time) { para(tr("There is no saved checkpoint yet.", "Сохранённых контрольных точек пока нет.")); return; }
         char when[32] = {};
         tm t = {};
         const time_t time = (time_t)save.time;
         if (!localtime_s(&t, &time)) strftime(when, sizeof(when), "%d.%m.%Y %H:%M", &t);
-        if (!save.level.empty()) fact("LEVEL", level_name(save.level));
-        fact("SAVED", when);
-        if (save.difficulty >= 0) fact("DIFFICULTY", difficulty_name(save.difficulty)), fact("PLAY STYLE", style_name(save.survival));
+        if (!save.level.empty()) fact(tr("LEVEL", "УРОВЕНЬ"), level_name(save.level));
+        fact(tr("SAVED", "СОХРАНЕНО"), when);
+        if (save.difficulty >= 0) fact(tr("DIFFICULTY", "СЛОЖНОСТЬ"), difficulty_name(save.difficulty)), fact(tr("PLAY STYLE", "СТИЛЬ ИГРЫ"), style_name(save.survival));
         g_detail_y += 8;
-        para("Go on with your co-op story where you stopped, as soon as your partner is in.");
+        para(tr("Go on with your co-op story where you stopped, as soon as your partner is in.",
+                "Продолжите совместное прохождение с места остановки, как только напарник зайдёт."));
     } else if (sel == 1) {
-        detail("NEW GAME");
-        para("The story from its beginning, for all of you. You choose the difficulty next.");
-        para("Co-op has its own checkpoints. Your single-player game stays as it is.");
+        detail(tr("NEW GAME", "НОВАЯ ИГРА"));
+        para(tr("The story from its beginning, for all of you. You choose the difficulty next.",
+                "Сюжет с самого начала для всех. Далее выберите сложность."));
+        para(tr("Co-op has its own checkpoints. Your single-player game stays as it is.",
+                "У коопа свои контрольные точки. Одиночное прохождение не затронется."));
     } else if (sel == 2) {
-        detail("YOUR SINGLE-PLAYER GAME");
-        para("Load it in the game's own menu, with CONTINUE or CHAPTERS. Your partner joins you there.");
-        para("From then on co-op has checkpoints of its own, and your single-player game stays where it was.");
+        detail(tr("YOUR SINGLE-PLAYER GAME", "ОДИНОЧНАЯ ИГРА"));
+        para(tr("Load it in the game's own menu, with CONTINUE or CHAPTERS. Your partner joins you there.",
+                "Загрузите её через меню самой игры («ПРОДОЛЖИТЬ» или «ГЛАВЫ»). Напарник подключится туда."));
+        para(tr("From then on co-op has checkpoints of its own, and your single-player game stays where it was.",
+                "Далее у коопа будут свои контрольные точки, а одиночное сохранение останется на месте."));
     } else {
         const int level = levels[(std::min)(sel - 3, (int)levels.size() - 1)];
         const std::string chapter = chapter_name(kLevels[level].chapter);
-        detail((chapter.empty() ? "" : chapter + ": ") + kLevels[level].name);
+        detail((chapter.empty() ? "" : chapter + ": ") + level_title(level));
         metro_line(level);
-        fact("LEVEL", std::to_string(level + 1) + " OF " + std::to_string(std::size(kLevels)));
+        fact(tr("LEVEL", "УРОВЕНЬ"), std::to_string(level + 1) + tr(" OF ", " ИЗ ") + std::to_string(std::size(kLevels)));
         g_detail_y += 8;
-        para("This level from its beginning. You choose the difficulty next.");
+        para(tr("This level from its beginning. You choose the difficulty next.",
+                "Этот уровень с самого начала. Далее выберите сложность."));
     }
 }
 
@@ -991,12 +1049,12 @@ static void page_rules() {
         g_rows = (int)std::size(kDifficulties) + 2, g_notes = 2;
         for (int i = 0; i < (int)std::size(kDifficulties); ++i) if (kDifficulties[i].value == r.difficulty) g_sel = i + 2;
     }
-    begin_page(g_begin.level ? kLevels[g_begin.level].name : "NEW GAME");
-    if (row("PLAY STYLE", style_name(r.survival))) r.survival = !r.survival;
-    note("DIFFICULTY", true);
+    begin_page(g_begin.level ? level_title(g_begin.level) : tr("NEW GAME", "НОВАЯ ИГРА"));
+    if (row(tr("PLAY STYLE", "СТИЛЬ ИГРЫ"), style_name(r.survival))) r.survival = !r.survival;
+    note(tr("DIFFICULTY", "СЛОЖНОСТЬ"), true);
     bool chosen = false;
-    for (auto& d : kDifficulties) if (row(d.name)) r.difficulty = d.value, chosen = true;
-    if (end_page(!g_sel ? "CHANGE" : has_lobby() ? "SELECT" : "START", "BACK")) return go(P_HOST);
+    for (auto& d : kDifficulties) if (row(is_ru() ? d.name_ru : d.name)) r.difficulty = d.value, chosen = true;
+    if (end_page(!g_sel ? tr("CHANGE", "ИЗМЕНИТЬ") : has_lobby() ? tr("SELECT", "ВЫБРАТЬ") : tr("START", "НАЧАТЬ"), tr("BACK", "НАЗАД"))) return go(P_HOST);
     if (chosen) {
         g_rules = r;
         WritePrivateProfileStringA("coop", "difficulty", std::to_string(r.difficulty).c_str(), g_ini.c_str());
@@ -1004,12 +1062,17 @@ static void page_rules() {
         return choose(g_begin);
     }
     const auto& d = kDifficulties[(std::max)(g_sel - 2, 0)];
-    detail(g_sel ? d.name : style_name(r.survival));
-    if (g_sel) para(d.about);
-    else para(r.survival ? "As in the first Metro 2033: two guns instead of three, little ammunition and slow reloads. Stay in the dark."
-                         : "As in Metro Last Light: three guns, quick reloads and enough ammunition to take on a room full of enemies.");
-    para("It counts for all of you, and your co-op game keeps it.");
-    if (const Save save = checkpoint(); save.time) para("The new game takes the place of your last checkpoint" + (save.level.empty() ? "." : " (" + level_name(save.level) + ")."));
+    detail(g_sel ? (is_ru() ? d.name_ru : d.name) : style_name(r.survival));
+    if (g_sel) para(is_ru() ? d.about_ru : d.about);
+    else para(r.survival ? tr("As in the first Metro 2033: two guns instead of three, little ammunition and slow reloads. Stay in the dark.",
+                              "Как в оригинальном Metro 2033: мало патронов, медленная перезарядка и стелс.")
+                         : tr("As in Metro Last Light: three guns, quick reloads and enough ammunition to take on a room full of enemies.",
+                              "Как в Metro: Last Light: быстрая перезарядка и достаточно патронов для активного боя."));
+    para(tr("It counts for all of you, and your co-op game keeps it.",
+            "Настройка действует на всех игроков и сохраняется для коопа."));
+    if (const Save save = checkpoint(); save.time)
+        para(std::string(tr("The new game takes the place of your last checkpoint", "Новая игра перезапишет последнюю контрольную точку")) +
+             (save.level.empty() ? "." : " (" + level_name(save.level) + ")."));
 }
 
 // One of the places in the lobby, null = free.
@@ -1019,16 +1082,17 @@ static void place(const SteamPlayer* p) {
     dirt(x, y, w, h, color(kWhite, .14f));
     box(x, y, 5, h, p && p->ready ? color(kRed) : color(kWhite, .22f));
     g_detail_y += h + 8;
-    if (!p) { text(x + 18, y + 14, 21.5f, color(kGrey), "Waiting for a partner" + dots()); return; }
-    const std::string state = p->ready ? "READY" : "NOT READY";
-    const float sw = text_width(18, state, g_bold), tag = p->host ? text_width(15, "HOST", g_bold) + 12 : 0;
+    if (!p) { text(x + 18, y + 14, 21.5f, color(kGrey), std::string(tr("Waiting for a partner", "Ожидание напарника")) + dots()); return; }
+    const std::string state = p->ready ? tr("READY", "ГОТОВ") : tr("NOT READY", "НЕ ГОТОВ");
+    const std::string host_tag = tr("HOST", "ХОСТ");
+    const float sw = text_width(18, state, g_bold), tag = p->host ? text_width(15, host_tag, g_bold) + 12 : 0;
     text(x + w - 13 - sw, y + 16.5f, 18, color(p->ready ? kWhite : kGrey), state, g_bold);
     const std::string name = fit(p->name, 24, w - 18 - 13 - sw - 14 - (tag ? tag + 10 : 0));
     text(x + 18, y + 12.5f, 24, color(kWhite), name);
     if (!tag) return;
     const float tx = x + 18 + text_width(24, name) + 10;
     box(tx, y + 15.5f, tag, 20, color(kText), 3);
-    text(tx + 6, y + 18, 15, color(kBlack), "HOST", g_bold);
+    text(tx + 6, y + 18, 15, color(kBlack), host_tag, g_bold);
 }
 
 static void page_lobby(const CoopStatus& st) {
@@ -1037,71 +1101,76 @@ static void page_lobby(const CoopStatus& st) {
     for (auto& p : g_lobby.players) if (p.me) ready = p.ready;
     const SteamLobby::State state = g_lobby.state;
     const bool loading = st.phase == CoopPhase::Loading;  // the host started a level in the game's own menu
-    begin_page(g_lobby.host ? "YOUR LOBBY" : "LOBBY");
+    begin_page(g_lobby.host ? tr("YOUR LOBBY", "ВАШЕ ЛОББИ") : tr("LOBBY", "ЛОББИ"));
     bool out = false;
     if (state == SteamLobby::Entering) {
-        row((g_lobby.host ? "OPENING" : "JOINING") + dots(), "", false);  // first, so that a second Enter does not cancel
-        out = row("CANCEL");
+        row(std::string(g_lobby.host ? tr("OPENING", "ОТКРЫТИЕ") : tr("JOINING", "ПОДКЛЮЧЕНИЕ")) + dots(), "", false);  // first, so that a second Enter does not cancel
+        out = row(tr("CANCEL", "ОТМЕНА"));
     } else if (g_lobby.host) {
         const Pick pick = lobby_pick(st);
-        if (row("LEVEL", pick.kind == Pick::Checkpoint ? "LAST CHECKPOINT" : pick_name(pick, st), !loading)) go(P_HOST);
+        if (row(tr("LEVEL", "УРОВЕНЬ"), pick.kind == Pick::Checkpoint ? tr("LAST CHECKPOINT", "ПОСЛЕДНЯЯ ТОЧКА") : pick_name(pick, st), !loading)) go(P_HOST);
         rule_row();
-        if (row("INVITE FRIENDS", "", !lobby_full())) go(P_INVITE);
-        if (row(other ? "START GAME" : "START WITHOUT PARTNER", "", !loading && all_ready())) host(pick, other != nullptr);
-        if (row("SETTINGS")) go(P_SETTINGS);
-        out = row("LEAVE LOBBY");
+        if (row(tr("INVITE FRIENDS", "ПРИГЛАСИТЬ ДРУЗЕЙ"), "", !lobby_full())) go(P_INVITE);
+        if (row(other ? tr("START GAME", "НАЧАТЬ ИГРУ") : tr("START WITHOUT PARTNER", "НАЧАТЬ БЕЗ НАПАРНИКА"), "", !loading && all_ready())) host(pick, other != nullptr);
+        if (row(tr("SETTINGS", "НАСТРОЙКИ"))) go(P_SETTINGS);
+        out = row(tr("LEAVE LOBBY", "ПОКИНУТЬ ЛОББИ"));
     } else {
-        if (row(ready ? "I AM NOT READY" : "I AM READY", "", state != SteamLobby::Running)) {
+        if (row(ready ? tr("I AM NOT READY", "НЕ ГОТОВ") : tr("I AM READY", "ГОТОВ"), "", state != SteamLobby::Running)) {
             steam_set_ready(!ready);
             if (!ready) coop_run("@pass_title");  // so that this game can load the level at the same time as the host's
         }
-        if (row("SETTINGS")) go(P_SETTINGS);
-        out = row("LEAVE LOBBY");
+        if (row(tr("SETTINGS", "НАСТРОЙКИ"))) go(P_SETTINGS);
+        out = row(tr("LEAVE LOBBY", "ПОКИНУТЬ ЛОББИ"));
     }
-    if (end_page("SELECT", "CLOSE")) g_open = false;
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("CLOSE", "ЗАКРЫТЬ"))) g_open = false;
     const int sel = g_sel;
     if (out) { steam_leave_lobby(); go(P_MAIN); }
 
-    detail("PLAYERS");
-    if (state == SteamLobby::Entering) { para(g_lobby.host ? "Steam opens the lobby" + dots() : "Getting into the lobby" + dots()); return; }
+    detail(tr("PLAYERS", "ИГРОКИ"));
+    if (state == SteamLobby::Entering) { para(std::string(g_lobby.host ? tr("Steam opens the lobby", "Steam открывает лобби") : tr("Getting into the lobby", "Вход в лобби")) + dots()); return; }
     for (int i = 0; i < g_lobby.places; ++i) place(i < (int)g_lobby.players.size() ? &g_lobby.players[i] : nullptr);
     g_detail_y += 8;
     const float x = g_x + kCardW + 60;
-    text(x, g_detail_y, 17, color(kGrey), "TO PLAY", g_bold);
+    text(x, g_detail_y, 17, color(kGrey), tr("TO PLAY", "ВЫБРАНО"), g_bold);
     text(x, g_detail_y + 21, 19, color(kWhite), fit(g_lobby.pick, 19, kCardW - 76));
     g_detail_y += 54;
     for (int i = 0; g_lobby.places < 3 && i < (int)std::size(kLevels); ++i)  // no room for it below three players
-        if (g_lobby.pick == kLevels[i].name || g_lobby.pick.ends_with(std::string(": ") + kLevels[i].name)) { metro_line(i, 140); break; }
+        if (g_lobby.pick == kLevels[i].name || g_lobby.pick.ends_with(std::string(": ") + kLevels[i].name) ||
+            g_lobby.pick == kLevels[i].name_ru || g_lobby.pick.ends_with(std::string(": ") + kLevels[i].name_ru)) { metro_line(i, 140); break; }
     if (const size_t comma = g_lobby.rules.find(", "); comma != std::string::npos)
-        fact("DIFFICULTY", g_lobby.rules.substr(0, comma)), fact("PLAY STYLE", g_lobby.rules.substr(comma + 2));
+        fact(tr("DIFFICULTY", "СЛОЖНОСТЬ"), g_lobby.rules.substr(0, comma)), fact(tr("PLAY STYLE", "СТИЛЬ ИГРЫ"), g_lobby.rules.substr(comma + 2));
     if (!g_lobby.host) {
-        fact("IF ONE DIES", rule_name(g_lobby.revive));
-        para(state == SteamLobby::Starting ? "The host is starting the game" + dots() :
-             state == SteamLobby::Running ? "The host's level runs. Your game joins it by itself" + dots() :
-             ready ? "The host can start the game now." : "The host can start the game when you are ready.");
-    } else if (sel == 0) para("Go on from your last checkpoint, or begin a new game or a level you have reached.");
+        fact(tr("IF ONE DIES", "ПРИ СМЕРТИ"), rule_name(g_lobby.revive));
+        para(state == SteamLobby::Starting ? std::string(tr("The host is starting the game", "Хост запускает игру")) + dots() :
+             state == SteamLobby::Running ? std::string(tr("The host's level runs. Your game joins it by itself", "Уровень хоста запущен. Подключение идёт автоматически")) + dots() :
+             ready ? tr("The host can start the game now.", "Хост может запускать игру.") : tr("The host can start the game when you are ready.", "Хост сможет начать, когда вы нажмёте «Готов»."));
+    } else if (sel == 0) para(tr("Go on from your last checkpoint, or begin a new game or a level you have reached.",
+                                 "Продолжите с контрольной точки, начните новую игру или выберите открытый уровень."));
     else if (sel == 1) para(about_rule());
-    else if (sel == 2) para(lobby_full() ? "The lobby is full." : "Friends also see your lobby in their co-op menu and can join there.");
-    else if (sel == 3) para(!other ? "The level starts now. A friend can still join later." : all_ready() ? "Starts the level for all of you." : "Not everybody is ready yet.");
-    else para(sel == 4 ? kAboutSettings : "Closes the lobby.");
+    else if (sel == 2) para(lobby_full() ? tr("The lobby is full.", "Лобби заполнено.") : tr("Friends also see your lobby in their co-op menu and can join there.", "Друзья также видят ваше лобби в меню коопа."));
+    else if (sel == 3) para(!other ? tr("The level starts now. A friend can still join later.", "Уровень начнётся сейчас. Друг сможет зайти позже.")
+                                   : all_ready() ? tr("Starts the level for all of you.", "Запускает уровень для всех.") : tr("Not everybody is ready yet.", "Не все ещё готовы."));
+    else para(sel == 4 ? about_settings() : tr("Closes the lobby.", "Закрывает лобби."));
 }
 
 static void page_invite() {
     std::vector<SteamFriend> friends = steam_friends();
     std::stable_partition(friends.begin(), friends.end(), [](const SteamFriend& f) { return f.in_game; });
     follow_person(friends, 0, 1);
-    begin_page("INVITE FRIENDS");
-    if (friends.empty()) note("None of your friends is online");
+    begin_page(tr("INVITE FRIENDS", "ПРИГЛАСИТЬ ДРУЗЕЙ"));
+    if (friends.empty()) note(tr("None of your friends is online", "Никого из друзей нет в сети"));
     const bool open = g_lobby.state >= SteamLobby::Open;
-    for (auto& f : friends) if (row(f.name, f.invited ? "INVITED" : f.in_game ? "IN GAME    INVITE" : "INVITE", open)) steam_invite(f.id);
-    if (row("STEAM OVERLAY", "", open)) steam_invite_overlay();
-    if (end_page("SELECT", "BACK")) go(P_MAIN);
+    for (auto& f : friends) if (row(f.name, f.invited ? tr("INVITED", "ПРИГЛАШЁН") : f.in_game ? tr("IN GAME    INVITE", "В ИГРЕ    ПРИГЛ.") : tr("INVITE", "ПРИГЛАСИТЬ"), open)) steam_invite(f.id);
+    if (row(tr("STEAM OVERLAY", "ОВЕРЛЕЙ STEAM"), "", open)) steam_invite_overlay();
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("BACK", "НАЗАД"))) go(P_MAIN);
 
     const SteamFriend* f = selected_person(friends, 0);
-    detail(f ? f->name : "STEAM OVERLAY");
-    if (!f) { para("Opens Steam's own window to invite friends. The Steam overlay must be turned on."); return; }
-    if (f->in_game) para("Plays Metro 2033 Redux right now.");
-    para(f->invited ? "The invite is on its way. They can accept it in Steam." : "Sends an invite in Steam. Your friend needs this mod too.");
+    detail(f ? f->name : tr("STEAM OVERLAY", "ОВЕРЛЕЙ STEAM"));
+    if (!f) { para(tr("Opens Steam's own window to invite friends. The Steam overlay must be turned on.",
+                      "Открывает стандартное окно приглашений Steam. Оверлей должен быть включён.")); return; }
+    if (f->in_game) para(tr("Plays Metro 2033 Redux right now.", "Сейчас играет в Metro 2033 Redux."));
+    para(f->invited ? tr("The invite is on its way. They can accept it in Steam.", "Приглашение отправлено. Друг может принять его в Steam.")
+                    : tr("Sends an invite in Steam. Your friend needs this mod too.", "Отправляет приглашение в Steam. У друга тоже должен быть этот мод."));
 }
 
 static bool address_ok(const std::string& a) {
@@ -1110,16 +1179,16 @@ static bool address_ok(const std::string& a) {
 
 static void page_join() {
     const std::vector<LanGame> games = lan_games();
-    begin_page("JOIN A GAME");
+    begin_page(tr("JOIN A GAME", "ПОДКЛЮЧИТЬСЯ"));
     const LanGame* about = nullptr;
     for (auto& g : games) {
         if (g_row == g_sel) about = &g;
         const std::string name = g.compatible ? g.name.empty() ? g.address : g.name : g.address;
         const bool full = g.players >= g.places;
-        if (row(name, !g.compatible ? "OTHER VERSION" : g.loading ? "LOADING" : full ? "FULL" : level_name(g.level), g.compatible && !g.loading && !full))
+        if (row(name, !g.compatible ? tr("OTHER VERSION", "ДРУГАЯ ВЕРСИЯ") : g.loading ? tr("LOADING", "ЗАГРУЗКА") : full ? tr("FULL", "МЕСТ НЕТ") : level_name(g.level), g.compatible && !g.loading && !full))
             join(g.address, name);
     }
-    if (games.empty()) row("SEARCHING" + std::string(1 + GetTickCount64() / 400 % 3, '.'), "", false);
+    if (games.empty()) row(std::string(tr("SEARCHING", "ПОИСК")) + std::string(1 + GetTickCount64() / 400 % 3, '.'), "", false);
 
     // typing goes to the address field, whatever is selected
     const int field = g_row;
@@ -1127,7 +1196,7 @@ static void page_join() {
     if (g_ev == EV_ERASE && !g_address.empty()) { g_address.pop_back(); g_sel = field; }
     const bool on_field = g_sel == field, caret = on_field && GetTickCount64() / 500 % 2;
     bool clicked = false;
-    const bool picked = row(g_address + (caret ? "_" : ""), "ADDRESS", true, &clicked);
+    const bool picked = row(g_address + (caret ? "_" : ""), tr("ADDRESS", "АДРЕС"), true, &clicked);
     // a gamepad can't type: one row of keys, left/right picks one
     static const char kKeys[] = "1234567890.<";
     static int key = 0;
@@ -1147,68 +1216,78 @@ static void page_join() {
         }
     }
     const bool ok = address_ok(g_address);
-    if ((row("CONNECT", "", ok) || (picked && !clicked && ok))) join(g_address, g_address);
-    if (end_page(on_keys ? "TYPE" : "JOIN", "BACK")) go(P_LAN);
+    if ((row(tr("CONNECT", "ПОДКЛЮЧИТЬСЯ"), "", ok) || (picked && !clicked && ok))) join(g_address, g_address);
+    if (end_page(on_keys ? tr("TYPE", "ВВЕСТИ") : tr("JOIN", "ВОЙТИ"), tr("BACK", "НАЗАД"))) go(P_LAN);
 
     if (about) {
         detail(about->name.empty() ? about->address : about->name);
-        fact("ADDRESS", about->address);
-        if (!about->compatible) { para("This player has another version of the mod. You need the same one."); return; }
-        fact("LEVEL", level_name(about->level));
-        fact("PLAYERS", std::to_string(about->players) + " OF " + std::to_string(about->places));
+        fact(tr("ADDRESS", "АДРЕС"), about->address);
+        if (!about->compatible) { para(tr("This player has another version of the mod. You need the same one.", "У этого игрока другая версия мода. Нужна одна и та же.")); return; }
+        fact(tr("LEVEL", "УРОВЕНЬ"), level_name(about->level));
+        fact(tr("PLAYERS", "ИГРОКИ"), std::to_string(about->players) + tr(" OF ", " ИЗ ") + std::to_string(about->places));
         g_detail_y += 8;
-        if (about->loading) para("The host is loading a level. Wait a moment.");
-        else if (about->players >= about->places) para("This game has no free place.");
+        if (about->loading) para(tr("The host is loading a level. Wait a moment.", "Хост загружает уровень. Подождите."));
+        else if (about->players >= about->places) para(tr("This game has no free place.", "В этой игре нет свободных мест."));
         return;
     }
-    detail(g_sel < field ? "GAMES ON YOUR NETWORK" : "ADDRESS");
+    detail(g_sel < field ? tr("GAMES ON YOUR NETWORK", "ИГРЫ В СЕТИ") : tr("ADDRESS", "АДРЕС"));
     if (g_sel < field) {
-        para("Nobody on your network hosts right now. Your partner has to host first: their game shows up here as soon as their level runs.");
-        para("Not in the list? Type the address your partner sees in this menu on their PC.");
+        para(tr("Nobody on your network hosts right now. Your partner has to host first: their game shows up here as soon as their level runs.",
+                "В локальной сети сейчас нет игр. Хост должен сначала загрузить уровень."));
+        para(tr("Not in the list? Type the address your partner sees in this menu on their PC.",
+                "Не видно в списке? Введите IP, который указан в этом меню у хоста."));
     } else {
-        para("Type your partner's address, or paste it with Ctrl+V. Your partner finds it in this menu while hosting.");
-        para("Over the internet you need their public address, and their router must forward UDP port 1000 to their PC.");
+        para(tr("Type your partner's address, or paste it with Ctrl+V. Your partner finds it in this menu while hosting.",
+                "Введите IP напарника или вставьте через Ctrl+V. Хост видит его в этом меню."));
+        para(tr("Over the internet you need their public address, and their router must forward UDP port 1000 to their PC.",
+                "Через интернет нужен внешний IP хоста и проброшенный UDP порт 1000."));
     }
 }
 
 static void page_connect() {
-    begin_page("JOIN A GAME");
-    bool cancel = row("CANCEL");
-    cancel |= end_page("SELECT", "CANCEL");
-    detail("CONNECTING");
-    fact("HOST", g_join_name);
+    begin_page(tr("JOIN A GAME", "ПОДКЛЮЧИТЬСЯ"));
+    bool cancel = row(tr("CANCEL", "ОТМЕНА"));
+    cancel |= end_page(tr("SELECT", "ВЫБРАТЬ"), tr("CANCEL", "ОТМЕНА"));
+    detail(tr("CONNECTING", "ПОДКЛЮЧЕНИЕ"));
+    fact(tr("HOST", "ХОСТ"), g_join_name);
     g_detail_y += 8;
-    para("Waiting for the host's answer" + std::string(1 + GetTickCount64() / 400 % 3, '.'));
+    para(std::string(tr("Waiting for the host's answer", "Ожидание ответа от хоста")) + std::string(1 + GetTickCount64() / 400 % 3, '.'));
     if (cancel) { leave(); go(P_JOIN); }
 }
 
 static void page_failed() {
-    begin_page(g_answered ? "CONNECTION LOST" : "NO ANSWER");
-    if (row("TRY AGAIN")) return join(g_join_address, g_join_name);
-    const bool back = row("BACK");
-    if (end_page("SELECT", "BACK") || back) go(P_JOIN);
-    detail(g_answered ? "THE CONNECTION BROKE" : "THE HOST DID NOT ANSWER");
-    fact("HOST", g_join_name);
+    begin_page(g_answered ? tr("CONNECTION LOST", "СВЯЗЬ ПОТЕРЯНА") : tr("NO ANSWER", "НЕТ ОТВЕТА"));
+    if (row(tr("TRY AGAIN", "ПОВТОРИТЬ"))) return join(g_join_address, g_join_name);
+    const bool back = row(tr("BACK", "НАЗАД"));
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("BACK", "НАЗАД")) || back) go(P_JOIN);
+    detail(g_answered ? tr("THE CONNECTION BROKE", "СОЕДИНЕНИЕ ПРЕРВАНО") : tr("THE HOST DID NOT ANSWER", "ХОСТ НЕ ОТВЕЧАЕТ"));
+    fact(tr("HOST", "ХОСТ"), g_join_name);
     g_detail_y += 8;
     if (g_answered) {
-        para("The host answered, but the connection broke while the level was loading. Try it again.");
+        para(tr("The host answered, but the connection broke while the level was loading. Try it again.",
+                "Хост ответил, но связь оборвалась во время загрузки уровня. Попробуйте ещё раз."));
         return;
     }
-    para("Is your partner hosting, and is their level running? While it loads nobody can join.");
-    para("Is the address right? They see it in this menu.");
-    para("Does their Windows firewall let Metro through? The game uses UDP port 1000.");
-    para("Over the internet their router must forward UDP port 1000 to their PC.");
+    para(tr("Is your partner hosting, and is their level running? While it loads nobody can join.",
+            "Загрузил ли хост уровень? Во время загрузки подключиться нельзя."));
+    para(tr("Is the address right? They see it in this menu.", "Проверьте адрес — он показан в меню у хоста."));
+    para(tr("Does their Windows firewall let Metro through? The game uses UDP port 1000.",
+            "Разрешён ли Metro в брандмауэре Windows? Игра использует UDP порт 1000."));
+    para(tr("Over the internet their router must forward UDP port 1000 to their PC.",
+            "Через интернет на роутере хоста должен быть проброшен UDP порт 1000."));
 }
 
 static void page_leave(const CoopStatus& st) {
-    begin_page("LEAVE THE SESSION?");
-    const bool stay = row("STAY");
-    if (row("LEAVE")) { leave(); g_open = false; }
-    if (end_page("SELECT", "BACK") || stay) go(P_MAIN);
-    detail("LEAVE");
-    para(st.host ? "The session ends for everybody. You go back to the main menu. What you did since the last checkpoint is lost."
-                 : "You go back to the main menu. The host keeps playing and you can join again.");
-    if (has_lobby()) para("You also leave the lobby.");
+    begin_page(tr("LEAVE THE SESSION?", "ПОКИНУТЬ СЕССИЮ?"));
+    const bool stay = row(tr("STAY", "ОСТАТЬСЯ"));
+    if (row(tr("LEAVE", "ВЫЙТИ"))) { leave(); g_open = false; }
+    if (end_page(tr("SELECT", "ВЫБРАТЬ"), tr("BACK", "НАЗАД")) || stay) go(P_MAIN);
+    detail(tr("LEAVE", "ВЫХОД"));
+    para(st.host ? tr("The session ends for everybody. You go back to the main menu. What you did since the last checkpoint is lost.",
+                      "Сессия завершится для всех. Прогресс после последней контрольной точки будет потерян.")
+                 : tr("You go back to the main menu. The host keeps playing and you can join again.",
+                      "Вы вернётесь в главное меню. Хост продолжит играть, и вы сможете вернуться."));
+    if (has_lobby()) para(tr("You also leave the lobby.", "Вы также покинете лобби."));
 }
 
 // ---- without the menu: hint, waiting line, short messages ----------------------------------------------------------
@@ -1220,18 +1299,19 @@ static bool only_two(const CoopStatus& st) { return st.players < 3 && g_lobby.pl
 static std::string partner_name(const CoopStatus& st) { return only_two(st) && partner() && !partner()->name.empty() ? partner()->name : st.partner; }  // empty = not known
 static std::string waiting_line(const CoopStatus& st) {
     const std::string name = partner_name(st);
-    const std::string other = !only_two(st) ? st.partner_paused ? "ANOTHER PLAYER" : "THE OTHERS" : !name.empty() ? fit(name, 24, 260) : st.host || st.players < 2 ? "PLAYER 2" : "THE HOST";
+    const std::string other = !only_two(st) ? (st.partner_paused ? tr("ANOTHER PLAYER", "ДРУГОЙ ИГРОК") : tr("THE OTHERS", "ОСТАЛЬНЫХ"))
+                                            : !name.empty() ? fit(name, 24, 260) : st.host || st.players < 2 ? tr("PLAYER 2", "ИГРОК 2") : tr("THE HOST", "ХОСТ");
     if (!g_lobby.host && (st.phase == CoopPhase::Menu || st.phase == CoopPhase::Level)) {
-        if (g_lobby.state == SteamLobby::Starting) return "THE HOST IS STARTING THE GAME";
-        if (g_lobby_joins) return only_two(st) ? "JOINING " + other : "JOINING THE HOST";
+        if (g_lobby.state == SteamLobby::Starting) return tr("THE HOST IS STARTING THE GAME", "ХОСТ ЗАПУСКАЕТ ИГРУ");
+        if (g_lobby_joins) return only_two(st) ? std::string(tr("JOINING ", "ПОДКЛЮЧЕНИЕ К ")) + other : tr("JOINING THE HOST", "ПОДКЛЮЧЕНИЕ К ХОСТУ");
     }
     switch (st.phase) {
-        case CoopPhase::Connecting: return "CONNECTING TO " + (!name.empty() ? other : g_join_name.empty() ? "THE HOST" : fit(g_join_name, 24, 260));
+        case CoopPhase::Connecting: return std::string(tr("CONNECTING TO ", "ПОДКЛЮЧЕНИЕ К ")) + (!name.empty() ? other : g_join_name.empty() ? tr("THE HOST", "ХОСТУ") : fit(g_join_name, 24, 260));
         case CoopPhase::Loading:  // the game has its own loading screen; ours is only for players who share the level
-            if (at<int>(g_exe, kState) == 2) return engine_level_following() ? "WAITING FOR " + other : "";
-            return g_session || g_hosting || g_joining ? "LOADING " + level_name(st.level) : "";
-        case CoopPhase::Waiting: return st.partner_paused ? other + " PAUSED THE GAME" : "WAITING FOR " + other;
-        case CoopPhase::Menu: return g_hosting && g_pick_level ? "START YOUR LEVEL TO HOST IT" : "";
+            if (at<int>(g_exe, kState) == 2) return engine_level_following() ? std::string(tr("WAITING FOR ", "ОЖИДАНИЕ: ")) + other : "";
+            return g_session || g_hosting || g_joining ? std::string(tr("LOADING ", "ЗАГРУЗКА: ")) + level_name(st.level) : "";
+        case CoopPhase::Waiting: return st.partner_paused ? other + tr(" PAUSED THE GAME", " НА ПАУЗЕ") : std::string(tr("WAITING FOR ", "ОЖИДАНИЕ: ")) + other;
+        case CoopPhase::Menu: return g_hosting && g_pick_level ? tr("START YOUR LEVEL TO HOST IT", "ЗАПУСТИТЕ УРОВЕНЬ ДЛЯ ХОСТА") : "";
         default: return "";
     }
 }
@@ -1240,13 +1320,13 @@ static std::string use_key(bool pad) {  // the key or button that the player has
     for (uint32_t key = pad ? K_PAD_UP : 1; g_input && key < (pad ? 0x120u : (uint32_t)K_PAD_UP); ++key) {
         if (at<uint32_t>(g_input, 0x2C + 4 * key) != 0x23) continue;
         if (key >= K_PAD_A && key < K_PAD_A + 4) return std::string(1, "ABXY"[key - K_PAD_A]);
-        if (key >= K_MOUSE_L) return pad ? "USE" : "MOUSE " + std::to_string(key - K_MOUSE_L + 1);
+        if (key >= K_MOUSE_L) return pad ? tr("USE", "ДЕЙСТВИЕ") : std::string(tr("MOUSE ", "МЫШЬ ")) + std::to_string(key - K_MOUSE_L + 1);
         char name[32] = {};
         GetKeyNameTextA((key & 0x7F) << 16 | (key & 0x80) << 17, name, sizeof(name));
-        for (char& c : name) if (c < 0) return "USE"; else c = (char)toupper(c);
-        return *name ? name : "USE";
+        for (char& c : name) if (c < 0) return tr("USE", "ДЕЙСТВИЕ"); else c = (char)toupper(c);
+        return *name ? name : tr("USE", "ДЕЙСТВИЕ");
     }
-    return "USE";
+    return tr("USE", "ДЕЙСТВИЕ");
 }
 static void draw_down(const CoopStatus& st) {  // somebody lies on the ground
     const float mid = g_wide / 2;
@@ -1256,10 +1336,10 @@ static void draw_down(const CoopStatus& st) {  // somebody lies on the ground
         text(x + 1.5f, y + 1.5f, size, color(0, .7f), t, font);
         text(x, y, size, color(kWhite), t, font);
     };
-    const std::string left = std::to_string((int)ceilf(st.down_left)) + " SECONDS LEFT";
-    line(548, 30, st.down == 0 ? "YOU ARE DOWN" : (!partner_name(st).empty() ? fit(partner_name(st), 30, 300) : st.host ? "PLAYER 2" : "THE HOST") + " IS DOWN", g_bold);
-    line(582, 21, st.helped > 0 ? st.down == 0 ? "YOUR PARTNER IS HELPING YOU" : "KEEP HOLDING" :
-                  st.down == 0 ? left : st.down_near ? "HOLD " + use_key(pad) + " TO HELP" : std::to_string((int)st.down_off) + " M AWAY,  " + left, g_medium);
+    const std::string left = std::to_string((int)ceilf(st.down_left)) + tr(" SECONDS LEFT", " СЕК. ОСТАЛОСЬ");
+    line(548, 30, st.down == 0 ? tr("YOU ARE DOWN", "ВЫ РАНЕНЫ") : (!partner_name(st).empty() ? fit(partner_name(st), 30, 300) : st.host ? tr("PLAYER 2", "ИГРОК 2") : tr("THE HOST", "ХОСТ")) + tr(" IS DOWN", " РАНЕН"), g_bold);
+    line(582, 21, st.helped > 0 ? (st.down == 0 ? tr("YOUR PARTNER IS HELPING YOU", "НАПАРНИК ПОДНИМАЕТ ВАС") : tr("KEEP HOLDING", "УДЕРЖИВАЙТЕ")) :
+                  st.down == 0 ? left : st.down_near ? std::string(tr("HOLD ", "УДЕРЖИВАЙТЕ ")) + use_key(pad) + tr(" TO HELP", ", ЧТОБЫ ПОМОЧЬ") : std::to_string((int)st.down_off) + tr(" M AWAY,  ", " М,  ") + left, g_medium);
     box(mid - 130, 614, 260, 7, color(kBlack, .75f));
     box(mid - 130, 614, 260 * std::clamp(st.helped > 0 ? st.helped : st.down_left / kDownSeconds, 0.f, 1.f), 7, color(st.helped > 0 ? kWhite : kRed));
     if (st.down == 0 || st.down_near) return;
@@ -1268,7 +1348,7 @@ static void draw_down(const CoopStatus& st) {  // somebody lies on the ground
 }
 
 static void draw_name(const CoopStatus& st, const CoopMate& m) {  // another player's, above their head
-    const std::string name = only_two(st) ? partner_name(st) : m.name, t = !name.empty() ? fit(name, 20, 260) : m.number > 1 ? "PLAYER " + std::to_string(m.number) : "THE HOST";
+    const std::string name = only_two(st) ? partner_name(st) : m.name, t = !name.empty() ? fit(name, 20, 260) : m.number > 1 ? std::string(tr("PLAYER ", "ИГРОК ")) + std::to_string(m.number) : tr("THE HOST", "ХОСТ");
     const float x = m.x * g_wide - text_width(20, t) / 2, y = m.y * g_view_h / g_scale - 22;
     text(x + 1.5f, y + 1.5f, 20, color(0, .7f), t);
     text(x, y, 20, color(kWhite, .9f), t);
@@ -1286,7 +1366,7 @@ static void draw_messages(const CoopStatus& st) {
             const std::string key = pad ? "BACK + START" : g_menu_key_name;
             const float w = pad ? pad_button(77, 699, 16, key) + 5 : text_width(24, key, g_bold);
             if (!pad) text(77 + d, 688.5f + d, 24, color(shadow ? 0 : kOrange, shadow ? .7f : 1), key, g_bold);
-            text(82 + w + d, 688.5f + d, 24, color(shadow ? 0 : kWhite, shadow ? .7f : 1), has_lobby() ? "LOBBY" : "CO-OP");
+            text(82 + w + d, 688.5f + d, 24, color(shadow ? 0 : kWhite, shadow ? .7f : 1), has_lobby() ? tr("LOBBY", "ЛОББИ") : tr("CO-OP", "КООП"));
         }
     }
     if (const std::string line = waiting_line(st); !line.empty() && !g_open) {
@@ -1325,7 +1405,7 @@ static std::string utf8(const std::wstring& s) {
 static void track_chat(const CoopStatus& st) {
     const std::string own = lan_player_name(), partner = partner_name(st);
     for (auto& l : coop_take_chat())
-        g_said.push_back({l, l.own ? own.empty() ? "YOU" : own : !l.name.empty() ? l.name : only_two(st) && !partner.empty() ? partner : l.from ? "PLAYER " + std::to_string(l.from + 1) : "THE HOST", GetTickCount64()});
+        g_said.push_back({l, l.own ? (own.empty() ? tr("YOU", "ВЫ") : own) : !l.name.empty() ? l.name : only_two(st) && !partner.empty() ? partner : l.from ? std::string(tr("PLAYER ", "ИГРОК ")) + std::to_string(l.from + 1) : tr("THE HOST", "ХОСТ"), GetTickCount64()});
     if (g_said.size() > 8) g_said.erase(g_said.begin(), g_said.end() - 8);
     if (st.phase == CoopPhase::Menu || st.phase == CoopPhase::Hosting) std::erase_if(g_said, [](const Said& s) { return said_left(s) <= 0; });  // the next partner has not said that
     if (g_open || at<int>(g_exe, kState) == 1)  // nobody sees them now
@@ -1347,7 +1427,7 @@ static void draw_chat() {  // bottom left, the last line at the bottom
     const auto height = [&](const std::string& t, float width) { return g_medium->CalcTextSizeA(roundf(kSize * g_scale), FLT_MAX, width * g_scale, t.c_str()).y / g_scale; };
     float y = 640;
     if (g_typing) {
-        const std::string typed = g_line.empty() ? "ENTER SENDS,  ESC CLOSES" : utf8(g_line);
+        const std::string typed = g_line.empty() ? tr("ENTER SENDS,  ESC CLOSES", "ENTER — ОТПРАВИТЬ,  ESC — ЗАКРЫТЬ") : utf8(g_line);
         const float h = height(typed + "_", kWidth) + 20;
         y -= h;
         box(kLeft - 22, y, kWidth + 44, h, color(kBlack, .82f), 6);
@@ -1379,7 +1459,7 @@ static void track_lobby(const CoopStatus& st) {
     static bool show = false;
     g_lobby = steam_lobby();
     for (size_t i = 0; i < g_lobby.players.size(); ++i)
-        if (auto& p = g_lobby.players[i]; p.name.empty() || p.name == "[unknown]") p.name = p.host ? "The host" : "Player " + std::to_string(i + 1);  // not known yet
+        if (auto& p = g_lobby.players[i]; p.name.empty() || p.name == "[unknown]") p.name = p.host ? tr("The host", "Хост") : std::string(tr("Player ", "Игрок ")) + std::to_string(i + 1);  // not known yet
     if (has_lobby() != (last.state != SteamLobby::None)) {
         if (!g_hosting && !st.host) go(P_MAIN);  // a host in a level gets a lobby with the first invite, see page_session()
         show = has_lobby();
@@ -1396,7 +1476,7 @@ static void track_lobby(const CoopStatus& st) {
 
     static bool was_ready = false;
     const bool ready = g_lobby.host && partner() && all_ready();
-    if (ready && !was_ready && !g_open && !session()) g_toasts.push_back({g_lobby.players.size() > 2 ? "Everybody is ready." : partner()->name + " is ready.", GetTickCount64() + 6000});
+    if (ready && !was_ready && !g_open && !session()) g_toasts.push_back({g_lobby.players.size() > 2 ? tr("Everybody is ready.", "Все готовы.") : partner()->name + tr(" is ready.", " готов(а)."), GetTickCount64() + 6000});
     was_ready = ready;
 
     // tell the lobby what we play: the pick, then the level that runs
@@ -1448,15 +1528,15 @@ static void track(const CoopStatus& st) {
     if (st.phase == CoopPhase::Loading || (st.phase == CoopPhase::Waiting && players > 1)) loaded = now;
     if ((st.phase == CoopPhase::Hosting || st.phase == CoopPhase::Playing) && (st.players == players || now - loaded > 5000)) {
         if (st.host && st.players != players && (st.players > players || partner() || !has_lobby()))  // else "... left the lobby" was there already
-            g_toasts.push_back({((std::max)(st.players, players) > 2 || !only_two(st) ? "A player" : partner() ? partner()->name : "Player 2") + (st.players > players ? " joined." : " left."), now + 6000});
+            g_toasts.push_back({((std::max)(st.players, players) > 2 || !only_two(st) ? tr("A player", "Игрок") : partner() ? partner()->name : tr("Player 2", "Игрок 2")) + (st.players > players ? tr(" joined.", " подключился.") : tr(" left.", " вышел.")), now + 6000});
         players = st.players;
         static bool told = false;
-        if (players > 1 && !std::exchange(told, true)) g_toasts.push_back({"Enter opens the chat.", now + 8000});
+        if (players > 1 && !std::exchange(told, true)) g_toasts.push_back({tr("Enter opens the chat.", "Enter открывает чат."), now + 8000});
     } else if (st.phase == CoopPhase::Menu || st.phase == CoopPhase::Level || st.phase == CoopPhase::Connecting) players = 1;
     if (g_hosting) {
         if (st.phase != CoopPhase::Level && st.phase != CoopPhase::Waiting) g_started = now;  // still loading, or the player picks a level in the game's menu
-        if (st.host && st.phase != CoopPhase::Waiting) g_toasts.push_back({"You are hosting. Friends can join now.", now + 8000});
-        else if (now - g_started > 20000) g_toasts.push_back({"Hosting did not start. Does another program use UDP port 1000?", now + 8000});
+        if (st.host && st.phase != CoopPhase::Waiting) g_toasts.push_back({tr("You are hosting. Friends can join now.", "Вы создали игру. Друзья могут подключаться."), now + 8000});
+        else if (now - g_started > 20000) g_toasts.push_back({tr("Hosting did not start. Does another program use UDP port 1000?", "Не удалось создать игру. Возможно, UDP порт 1000 занят?"), now + 8000});
         if (g_alone && st.phase == CoopPhase::Waiting && !partner()) { coop_run("@nowait"); g_alone = false; }  // through the game's own menu
         g_hosting = !st.host && now - g_started <= 20000;
     }
@@ -1617,7 +1697,7 @@ static uint64_t __fastcall gameload_hook(void* command, const char* save) {  // 
         return engine_gameload(g_gameload_orig, command, save);
     }
     if (engine_hosting() || coop_status().players < 2) coop_run("@reload");
-    else if (coop_notice("Only the host can load a checkpoint."); !engine_host_reloads()) coop_say("Can we go back to the last checkpoint?");
+    else if (coop_notice(tr("Only the host can load a checkpoint.", "Загружать контрольную точку может только хост.")); !engine_host_reloads()) coop_say(tr("Can we go back to the last checkpoint?", "Можем вернуться к последней контрольной точке?"));
     return 0;
 }
 static uint64_t __fastcall quit_hook(void* command, const char* args) {  // "Quit game", Alt+F4, the window's X

@@ -4,6 +4,7 @@
 //   console->vtbl[0x40/8](console, const char* cmd)                 - execute command string (used for "-map"/"-server")
 #include "engine.h"
 #include "lan.h"
+#include "lang.h"
 #include "limbs.h"
 #include "logger.h"
 #include "status.h"
@@ -926,7 +927,10 @@ static std::atomic<uint8_t> g_partner{RUNNING};               // the last state 
 static std::atomic<int> g_partner_died[kSlots] = {};          // host: that guest's player died there (MSG_DIED): 0 no, 1 yes, else 0x10000 | the body's id
 static std::atomic<int> g_partner_dead{0};                    // host: the guest whose death sends all back to the last checkpoint (game_tick)
 static std::atomic<uint64_t> g_host_reloads{0};               // client: when the host said that somebody died and it goes back
-static const char* const kDiedText[] = {"Your partner died. Back to the last checkpoint.", "You died. Back to the last checkpoint."};
+static const char* died_text(bool self) {
+    return self ? tr("You died. Back to the last checkpoint.", "Вы погибли. Возврат к последней контрольной точке.")
+                : tr("Your partner died. Back to the last checkpoint.", "Напарник погиб. Возврат к последней контрольной точке.");
+}
 static uint32_t game_clock();
 static std::atomic<bool> g_partner_here{false};               // host: a client is connected; client: never, ask g_client_world
 static std::atomic<int> g_guests_here{0};                     // host: how many
@@ -951,13 +955,17 @@ static int guest_slot(const void* peer) {  // g_msg_mtx held; -1 = no guest, or 
     return -1;
 }
 enum { NOTICE_SCENE, NOTICE_END, NOTICE_END_COME, NOTICE_CLOSED, NOTICE_BROUGHT };  // MSG_WAIT: one of them for the other game
-static const char* const kNotices[] = {
-    "This moves everybody. Wait here until all of you are together.",
-    "This goes on when everybody is here, or in 20 seconds.",
-    "You are waited for further on, 20 seconds at most. F8 takes you there.",
-    "The way closes behind the other player. F8 or GO TO MY PARTNER takes you there.",
-    "The story went on over here: you were too far behind.",
-};
+static const char* notice_text(size_t n) {
+    switch (n) {
+        case NOTICE_SCENE: return tr("This moves everybody. Wait here until all of you are together.", "Эта сцена перенесёт всех. Подождите остальных.");
+        case NOTICE_END: return tr("This goes on when everybody is here, or in 20 seconds.", "Переход начнётся, когда соберутся все, или через 20 секунд.");
+        case NOTICE_END_COME: return tr("You are waited for further on, 20 seconds at most. F8 takes you there.", "Вас ждут дальше (не более 20 секунд). F8 перенесёт к ним.");
+        case NOTICE_CLOSED: return tr("The way closes behind the other player. F8 or GO TO MY PARTNER takes you there.", "Проход закрылся за другим игроком. F8 или «К НАПАРНИКУ» перенесёт к нему.");
+        case NOTICE_BROUGHT: return tr("The story went on over here: you were too far behind.", "Сюжет пошёл дальше — вы слишком отстали.");
+        default: return "";
+    }
+}
+constexpr size_t kNoticeCount = 5;
 constexpr uint32_t kFull = 0x4C4C5546, kLoads = 0x44414F4C;   // host to a player too many, or to one who comes while the next level loads: the reason why it is disconnected
 static std::atomic<int> g_refused{0};                         // that player's side
 int engine_refused() { return g_refused.exchange(0); }
@@ -2693,7 +2701,7 @@ void engine_tick() {  // the mod's own thread
         // Without the host the partner has no world to go on in: it runs on, and the train of l32 dropped the player into the void.
         if (!g_held || g_partner == PAUSED || in_lobby() || g_host_gone || (local_slot() >= 1 && g_partner == LOADING)) held_since = GetTickCount64();
         else if (GetTickCount64() - held_since > kLoadLimitMs) {
-            coop_notice("The other player is taking too long. Going on.");
+            coop_notice(tr("The other player is taking too long. Going on.", "Другой игрок слишком долго ждёт. Продолжаем."));
             engine_exec("@nowait");
         }
     } else if (g_held) engine_exec("@hold 0");
@@ -2763,7 +2771,7 @@ static void come_along(bool spot, int to) {  // to that player, if we are free t
     if (!me || (!spot && (g_steps[to].falls || we_lie())) || parent_of(me) || player_cam(&excl) == 5) return;
     LOG_INFO(std::string("engine: far behind the ") + (to ? "partner" : "host") + ", going there");
     go_to(to, spot);
-    coop_notice(kNotices[NOTICE_BROUGHT]);
+    coop_notice(notice_text(NOTICE_BROUGHT));
 }
 static void bring(int side, bool spot, int to) {  // host
     const uint8_t m[] = {NOTICE_BROUGHT, spot, (uint8_t)to};
@@ -3728,7 +3736,7 @@ static void other_version(uint32_t to) {
     if (said && GetTickCount64() - said < 10000) return;
     said = GetTickCount64();
     LOG_WARN("coopmsg ping of another version of the mod");
-    coop_notice("The other player has another version of the mod. Both need the same one.");
+    coop_notice(tr("The other player has another version of the mod. Both need the same one.", "У другого игрока другая версия мода. Нужна одна и та же."));
     if (engine_hosting()) engine_msg_send(MSG_BYE, "", 0, to);
     else coop_run("@leave");
 }
@@ -3771,16 +3779,16 @@ static void msg_handle(int from, uint8_t type, const uint8_t* body, size_t n) { 
         std::lock_guard<std::mutex> lk(g_msg_mtx);
         if (n && lan_text_ok(line, kChatBytes) && g_chat.size() < 32) g_chat.push_back({false, line, from, other.name});
     } else if (type == MSG_BYE && !engine_hosting()) {
-        if (ui_end_video().empty()) coop_notice("The host ended the session.");  // else the story is over for both
+        if (ui_end_video().empty()) coop_notice(tr("The host ended the session.", "Хост завершил сессию."));  // else the story is over for both
         coop_run("@leave");
     } else if (type == MSG_DOWN) {
         if (engine_hosting()) g_helped_at = GetTickCount64();
         else if (n == sizeof(Down)) g_down = *(const Down*)body, g_rules_told = true;
     } else if (type == MSG_WAIT && !engine_hosting()) {  // {which, 1 = to the very spot, to whom}
         if (n > 2 && body[0] == NOTICE_BROUGHT) engine_exec((body[1] ? "@come spot " : "@come ") + std::to_string(body[2]));
-        else coop_notice(kNotices[n && body[0] < std::size(kNotices) ? body[0] : 0]);
+        else coop_notice(notice_text(n && body[0] < kNoticeCount ? body[0] : 0));
     } else if (type == MSG_DIED && !engine_hosting()) {  // from the host: who died, 1 + the slot; 0 nobody, its player goes back
-        if (n >= 1) g_host_reloads = GetTickCount64(), coop_notice(body[0] ? kDiedText[body[0] == 1 + local_slot()] : "The host goes back to the last checkpoint.");
+        if (n >= 1) g_host_reloads = GetTickCount64(), coop_notice(body[0] ? died_text(body[0] == 1 + local_slot()) : tr("The host goes back to the last checkpoint.", "Хост возвращается к последней контрольной точке."));
     } else if (type == MSG_DIED) {  // from the client
         LOG_INFO("coopmsg partner died");
         if (from > 0) g_partner_died[from] = n >= 2 ? 0x10000 | *(const uint16_t*)body : 1;
@@ -5397,7 +5405,7 @@ static bool script_start(uint8_t* g, int player) {
         for (int i = 0; me && other && i < 3; ++i) { float d = *(float*)(me + 0xF0 + 4 * i) - *(float*)(other + 0xF0 + 4 * i); d2 += d * d; }
         if (d2 < (host ? 100 : 81)) return true;
         if (host) notice(player, NOTICE_SCENE);
-        else coop_notice(kNotices[NOTICE_SCENE]);
+        else coop_notice(notice_text(NOTICE_SCENE));
         return false;
     }
     if (!host || kind == SCRIPT_PLAIN || kind == SCRIPT_BODY || kind == SCRIPT_SCENE) return true;
@@ -5861,7 +5869,7 @@ static bool was_near(int who, const uint8_t* e, float m, uint64_t from, uint64_t
 static void notice(int side, int n) {  // host: one of kNotices, on that player's screen
     const uint8_t b = (uint8_t)n;
     if (side) engine_msg_send(MSG_WAIT, &b, 1, 1u << side);
-    else coop_notice(kNotices[n]);
+    else coop_notice(notice_text(n));
 }
 // A trigger of the story was set off. Whoever did it is ahead, if it can happen only once (+0x90 has counted down to 0; -1 is weather, sounds and the like) and none
 // of the others has been at that place since it waits. So nobody is called back to what they have passed, see left_behind.
@@ -10699,7 +10707,7 @@ int engine_who_died() {
 }
 void engine_tell_death(int who) {
     const uint8_t body = (uint8_t)who;
-    if (who) coop_notice(kDiedText[who == 1]);
+    if (who) coop_notice(died_text(who == 1));
     engine_msg_send(MSG_DIED, &body, 1);
 }
 bool engine_host_reloads() { return g_host_reloads && GetTickCount64() - g_host_reloads < 30000; }

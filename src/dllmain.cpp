@@ -22,6 +22,7 @@
 #include "display.h"
 #include "engine.h"
 #include "lan.h"
+#include "lang.h"
 #include "logger.h"
 #include "presence.h"
 #include "status.h"
@@ -57,7 +58,7 @@ static Config load_config(const std::string& path) {
         // [coop] lets the launcher use Get/WritePrivateProfileString; load_config skips the section line (no '=')
         out << "[coop]\n; Metro 2033 Redux co-op - docs/DEVELOPING.md in the repository explains the settings\n"
                "exec_on_start = \nexec_delay_s = 5\nkeep_active = true\nengine_bind_port = 0\n"
-               "join_address = \nmode = \nmenu_key = F7\nplayer_name = \ndiscord_status = true\nsteam_status = true\nepic_status = true\nrevive = false\nraw_mouse = true\n";
+               "join_address = \nmode = \nmenu_key = F7\nplayer_name = \nlanguage = auto\ndiscord_status = true\nsteam_status = true\nepic_status = true\nrevive = false\nraw_mouse = true\n";
         return c;
     }
     for (std::string line; std::getline(in, line);) {
@@ -278,12 +279,14 @@ static DWORD WINAPI main_thread(LPVOID) {
     LOG_INFO("metro_coop starting in " + exe + ", version " COOP_VERSION);
     if (!supported_exe()) {
         LOG_ERROR("this metro.exe is not the supported build");
-        MessageBoxA(nullptr, "The co-op mod does not know this version of the game, so it stays off. It needs the Next-Gen update of "
-                             "Metro 2033 Redux.\n\nTo play without the mod, delete dinput8.dll from the game folder.",
-                    "Metro 2033 Redux co-op", MB_ICONWARNING | MB_SETFOREGROUND);
+        const wchar_t* msg = system_lang() == Lang::Ru
+            ? L"Кооп-мод не знает эту версию игры и останется выключен. Требуется обновление Next-Gen для Metro 2033 Redux.\n\nЧтобы играть без мода, удалите dinput8.dll из папки с игрой."
+            : L"The co-op mod does not know this version of the game, so it stays off. It needs the Next-Gen update of Metro 2033 Redux.\n\nTo play without the mod, delete dinput8.dll from the game folder.";
+        MessageBoxW(nullptr, msg, L"Metro 2033 Redux co-op", MB_ICONWARNING | MB_SETFOREGROUND);
         return 0;
     }
     Config cfg = load_config(dir + "metro_coop.ini");
+    lang_init(dir + "metro_coop.ini");
     LOG_INFO("exec_on_start: '" + cfg.exec_on_start + "' after " + std::to_string(cfg.exec_delay_s) + " s");
 
     wait_for_code();
@@ -386,7 +389,7 @@ static DWORD WINAPI main_thread(LPVOID) {
         } else if (engine_client_in_session()) in_session = !leaving, join_until = 0;
         else if (in_session) {  // the host is gone without a goodbye: it loads its last checkpoint, or it crashed
             const bool died = engine_host_reloads();
-            if (!died) coop_notice("The host's game is gone. You join again as soon as it is back.");
+            if (!died) coop_notice(tr("The host's game is gone. You join again as soon as it is back.", "Игра хоста пропала. Вы подключитесь снова, как только она вернётся."));
             in_session = answered = false;
             join_until = now + 180000;
             // it is back within seconds, and one "connect" keeps knocking for 6.4 s. Our copy of its next level has to go first
@@ -405,7 +408,7 @@ static DWORD WINAPI main_thread(LPVOID) {
                 join_until = now + 180000;
                 asked = ahead = 0;
             } else if (ahead && !steam_host_runs() && now - ahead > 15000) {
-                if (engine_level_following()) coop_notice("The host did not start the game."), run("@leave");
+                if (engine_level_following()) coop_notice(tr("The host did not start the game.", "Хост не запустил игру.")), run("@leave");
                 ahead = 0;
             }
         }
@@ -414,12 +417,12 @@ static DWORD WINAPI main_thread(LPVOID) {
             ahead = 0;
         }
         if (const int why = engine_refused(); why == 1 || (why && !join_until)) {  // else we ask again anyway
-            coop_notice(why == 1 ? "That game has no free place." : "The host's next level still loads. Try again in a moment.");
+            coop_notice(why == 1 ? tr("That game has no free place.", "В этой игре нет свободных мест.") : tr("The host's next level still loads. Try again in a moment.", "Следующий уровень хоста ещё загружается. Попробуйте через минуту."));
             run("@leave");
         }
         if (join_until && cfg.join_address == kSteamHost && !steam_in_lobby()) run("@leave");  // the lobby is closed: nobody to wait for
         else if (join_until && now > join_until) {
-            coop_notice("The host does not answer any more.");
+            coop_notice(tr("The host does not answer any more.", "Хост больше не отвечает."));
             run("@leave");
         } else if (join_until) {
             // an unanswered "connect" gives up after 6.4 s; after an answer the level loads and then our body has to arrive

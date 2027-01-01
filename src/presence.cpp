@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "logger.h"
+#include "lang.h"
 #include "status.h"
 #include "steam.h"
 #include "ui.h"
@@ -31,11 +32,12 @@ static Presence presence() {
     Presence p;
     if (s.phase == CoopPhase::Loading || s.phase == CoopPhase::Connecting) return p;  // friends go on seeing what was before
     const bool session = s.phase != CoopPhase::Menu && s.phase != CoopPhase::Level, open = lobby.state >= SteamLobby::Open;
-    p.where = s.level.empty() ? "In the menu" : ui_level_name(s.level);
-    for (size_t i = p.where.size(); i-- > 1;)  // the game's titles are all capitals
-        if (isalpha((uint8_t)p.where[i - 1])) p.where[i] = (char)tolower((uint8_t)p.where[i]);
+    p.where = s.level.empty() ? tr("In the menu", "В меню") : ui_level_name(s.level);
+    if (!is_ru())
+        for (size_t i = p.where.size(); i-- > 1;)  // the game's titles are all capitals
+            if ((uint8_t)p.where[i - 1] < 0x80 && isalpha((uint8_t)p.where[i - 1]) && (uint8_t)p.where[i] < 0x80) p.where[i] = (char)tolower((uint8_t)p.where[i]);
     std::erase_if(p.where, [](char c) { return c == '"' || c == '\\' || (uint8_t)c < ' '; });  // somebody's own map can have any name
-    p.what = session ? "Co-op" : open ? "Co-op lobby" : s.level.empty() ? "" : "Single player";
+    p.what = session ? tr("Co-op", "Кооператив") : open ? tr("Co-op lobby", "Кооп-лобби") : s.level.empty() ? "" : tr("Single player", "Одиночная игра");
     p.players = session ? s.players : open ? (int)lobby.players.size() : 0;
     p.places = open ? lobby.places : s.places;
     return p;
@@ -43,7 +45,8 @@ static Presence presence() {
 
 std::string presence_text() {
     const Presence p = presence();
-    return p.where + (p.what.empty() ? "" : ", " + p.what) + (p.players ? " (" + std::to_string(p.players) + " of " + std::to_string(p.places) + ")" : "");
+    return p.where + (p.what.empty() ? "" : ", " + p.what) +
+           (p.players ? " (" + std::to_string(p.players) + tr(" of ", " из ") + std::to_string(p.places) + ")" : "");
 }
 
 static std::string activity() {

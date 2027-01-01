@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "MinHook.h"
+#include "lang.h"
 #include "logger.h"
 #include "presence.h"
 #include "status.h"
@@ -223,7 +224,8 @@ static void entered(uint64_t lobby) {
         const std::string theirs = SteamAPI_ISteamMatchmaking_GetLobbyData(g_match, g_id, kKey);
         if (theirs != mine) {
             leave();
-            return fail(theirs.empty() ? "That is not a lobby of the co-op mod." : "The host has another version of the co-op mod.");
+            return fail(theirs.empty() ? tr("That is not a lobby of the co-op mod.", "Это лобби не от кооп-мода.")
+                                       : tr("The host has another version of the co-op mod.", "У хоста другая версия кооп-мода."));
         }
     }
     for (auto& p : g_players) p = 0;
@@ -239,7 +241,7 @@ static void publish(const char* key, const std::string& value) {
 }
 
 static void refresh_lobby() {
-    if (g_lobby.state == SteamLobby::Entering && GetTickCount64() - g_entering > 20000) fail("Steam does not answer.");
+    if (g_lobby.state == SteamLobby::Entering && GetTickCount64() - g_entering > 20000) fail(tr("Steam does not answer.", "Steam не отвечает."));
     if (!g_id) return;
     std::vector<SteamPlayer> players;
     for (int i = 0, n = SteamAPI_ISteamMatchmaking_GetNumLobbyMembers(g_match, g_id); i < n; ++i) {
@@ -258,13 +260,14 @@ static void refresh_lobby() {
     }
     if (players.empty() || !players[0].host) {
         leave();
-        return fail(players.empty() ? "The connection to Steam is lost, and the lobby with it." : "The host closed the lobby.");
+        return fail(players.empty() ? tr("The connection to Steam is lost, and the lobby with it.", "Связь со Steam потеряна, лобби закрыто.")
+                                    : tr("The host closed the lobby.", "Хост закрыл лобби."));
     }
     auto in = [](const std::vector<SteamPlayer>& list, uint64_t id) {
         return std::any_of(list.begin(), list.end(), [&](const SteamPlayer& p) { return p.id == id; });
     };
-    for (auto& p : players) if (!p.me && !g_lobby.players.empty() && !in(g_lobby.players, p.id)) coop_notice(p.name + " is in the lobby.");
-    for (auto& p : g_lobby.players) if (!in(players, p.id)) coop_notice(p.name + " left the lobby.");
+    for (auto& p : players) if (!p.me && !g_lobby.players.empty() && !in(g_lobby.players, p.id)) coop_notice(p.name + tr(" is in the lobby.", " вошёл в лобби."));
+    for (auto& p : g_lobby.players) if (!in(players, p.id)) coop_notice(p.name + tr(" left the lobby.", " вышел из лобби."));
     g_lobby.players = std::move(players);
 
     if (!g_lobby.host) {
@@ -432,7 +435,7 @@ static bool frame() {
         show_all();
         g_ping = ping();
         std::lock_guard<std::mutex> lk(g_mtx);
-        g_problem = SteamAPI_ISteamUser_BLoggedOn(g_user) ? "" : "Steam is offline.";
+        g_problem = SteamAPI_ISteamUser_BLoggedOn(g_user) ? "" : "offline";
         g_shown = g_lobby;
         g_state = g_lobby.state;
         g_host = g_lobby.host;
@@ -460,7 +463,7 @@ void steam_tick() {
     HMODULE game = done ? nullptr : GetModuleHandleA("steam_api64.dll"), dll = game;
     if (!game && !done) {
         std::lock_guard<std::mutex> lk(g_mtx);
-        g_problem = "Lobbies need the game from Steam.";
+        g_problem = "no_steam";
     }
     if (!game) return;
     done = true;
@@ -474,7 +477,7 @@ void steam_tick() {
     if (missing.empty() && run && MH_CreateHook(run, (LPVOID)&run_hook, (LPVOID*)&g_run_orig) == MH_OK && MH_EnableHook(run) == MH_OK) return;
     LOG_ERROR("steam: can't use steam_api64.dll, missing: " + missing);
     std::lock_guard<std::mutex> lk(g_mtx);
-    g_problem = "The game's steam_api64.dll is too old for lobbies.";
+    g_problem = "old_api";
 }
 
 // --- for the menu and the session code ------------------------------------------------------------------------------
@@ -486,6 +489,10 @@ static void later(std::function<void()> f) {
 
 std::string steam_problem() {
     std::lock_guard<std::mutex> lk(g_mtx);
+    if (g_problem == "offline") return tr("Steam is offline.", "Steam не в сети.");
+    if (g_problem == "no_steam") return tr("Lobbies need the game from Steam.", "Для лобби нужна версия игры из Steam.");
+    if (g_problem == "old_api") return tr("The game's steam_api64.dll is too old for lobbies.", "Файл steam_api64.dll игры слишком старый для лобби.");
+    if (g_problem == "Steam is not running.") return tr("Steam is not running.", "Steam не запущен.");
     return g_problem;
 }
 
