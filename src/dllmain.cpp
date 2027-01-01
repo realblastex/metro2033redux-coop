@@ -27,6 +27,7 @@
 #include "status.h"
 #include "steam.h"
 #include "ui.h"
+#include "update.h"
 
 namespace metro_coop {
 
@@ -57,7 +58,7 @@ static Config load_config(const std::string& path) {
         // [coop] lets the launcher use Get/WritePrivateProfileString; load_config skips the section line (no '=')
         out << "[coop]\n; Metro 2033 Redux co-op - docs/DEVELOPING.md in the repository explains the settings\n"
                "exec_on_start = \nexec_delay_s = 5\nkeep_active = true\nengine_bind_port = 0\n"
-               "join_address = \nmode = \nmenu_key = F7\nplayer_name = \ndiscord_status = true\nsteam_status = true\nepic_status = true\nrevive = false\nraw_mouse = true\n";
+               "join_address = \nmode = \nmenu_key = F7\nplayer_name = \ndiscord_status = true\nsteam_status = true\nepic_status = true\ncheck_updates = true\nrevive = false\nraw_mouse = true\n";
         return c;
     }
     for (std::string line; std::getline(in, line);) {
@@ -298,7 +299,10 @@ static DWORD WINAPI main_thread(LPVOID) {
     engine_set_max_players(cfg.max_players);
     lan_init(cfg.player_name, cfg.engine_bind_port ? cfg.engine_bind_port : 1000);
     ui_init(dir + "metro_coop.ini");
-    if (g_installed) presence_init();  // not from the launcher's test copies: they would show on the tester's profile
+    if (g_installed) {
+        presence_init();  // not from the launcher's test copies: they would show on the tester's profile
+        update_init();    // single background check against GitHub Releases (notification only)
+    }
 
     ExecRunner exec(cfg);
     // shortcut: "host at the first level start after the menu" assumes injection before the menu loads (the launcher

@@ -8,6 +8,7 @@
 #include "ui.h"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <d3d11.h>
 #include <algorithm>
 #include <atomic>
@@ -33,6 +34,7 @@
 #include "presence.h"
 #include "status.h"
 #include "steam.h"
+#include "update.h"
 
 namespace metro_coop {
 
@@ -762,7 +764,33 @@ static void page_settings() {
     here(4);
     if (epic) toggle("EPIC GAMES", "epic_status", g_show_epic);
     else if (!saves_are_files()) toggle("STEAM", "steam_status", g_show_steam);  // GOG's version has neither
-    if (end_page("CHANGE", "BACK")) go(P_MAIN);
+    note("SYSTEM", true);
+    const std::string upd = g_check_updates ? update_available() : "";
+    here(5);
+    toggle("CHECK UPDATES", "check_updates", g_check_updates);
+    here(6);
+    if (!upd.empty()) {
+        if (row("UPDATE", upd)) ShellExecuteA(nullptr, "open", kReleasesUrl, nullptr, nullptr, SW_SHOWNORMAL);
+    } else {
+        row("VERSION", "v" COOP_VERSION, false);
+    }
+    if (end_page(about == 6 && !upd.empty() ? "OPEN" : "CHANGE", "BACK")) go(P_MAIN);
+
+    if (about >= 5) {
+        detail(about == 6 && !upd.empty() ? "UPDATE AVAILABLE" : "SYSTEM");
+        fact("INSTALLED", "v" COOP_VERSION);
+        if (!upd.empty()) fact("LATEST", upd);
+        fact("STATUS", !g_check_updates ? "Check disabled" : upd.empty() ? "Up to date" : "Update available");
+        g_detail_y += 8;
+        if (about == 6 && !upd.empty()) {
+            para("COOP: New update " + upd + " available.");
+            para("Press Enter or click to open the release page on GitHub.");
+        } else {
+            para("Checks GitHub Releases once when the game starts and shows a notice if a newer version is available.");
+            para("Nothing is downloaded or replaced automatically. Turning this off also hides the notice and the UPDATE button.");
+        }
+        return;
+    }
 
     if (about < 3) {
         detail(about == 0 ? "DISPLAY" : about == 1 ? "FIELD OF VIEW" : "RAW MOUSE");
@@ -784,7 +812,7 @@ static void page_settings() {
         para(store ? "Off: friends only see which game you play." : "Off: the mod tells Discord nothing. Discord may still show the game by itself.");
     else if (const std::string now = presence_text(); !now.empty()) para("Now: " + now);
 }
-constexpr char kAboutSettings[] = "Full screen, borderless or a window, field of view, raw mouse, and whether your friends see what you play.";
+constexpr char kAboutSettings[] = "Full screen, borderless or a window, field of view, raw mouse, whether your friends see what you play, and system info.";
 
 // What happens when a player dies is the host's choice. The ini keeps it.
 static const char* rule_name(bool revive) { return revive ? "REVIVE" : "CHECKPOINT"; }
@@ -872,7 +900,8 @@ static void page_start(const CoopStatus& st) {
     if (problem.empty()) friends = steam_friends();
     std::erase_if(friends, [](const SteamFriend& f) { return !f.lobby; });
     const int create = level, first = create + 2;  // rows above the friends: RESUME, CREATE LOBBY and the heading
-    if (problem.empty()) follow_person(friends, first, 2);
+    const std::string upd = g_check_updates ? update_available() : "";
+    if (problem.empty()) follow_person(friends, first, 2 + (!upd.empty() ? 1 : 0));
     begin_page("PLAY WITH A PARTNER");
     if (level && row("RESUME")) g_open = false;
     if (row("CREATE LOBBY", "", problem.empty() && !loading)) steam_create_lobby();
@@ -886,6 +915,9 @@ static void page_start(const CoopStatus& st) {
     if (row("LAN / DIRECT IP")) go(P_LAN);
     const bool on_settings = g_row == g_sel;
     if (row("SETTINGS")) go(P_SETTINGS);
+    const bool on_update = !upd.empty() && g_row == g_sel;
+    if (!upd.empty() && row("UPDATE", upd)) ShellExecuteA(nullptr, "open", kReleasesUrl, nullptr, nullptr, SW_SHOWNORMAL);
+    if (!upd.empty()) text(g_x + 51, kTop + kCardH - 107, 17, color(kRed), "NEW UPDATE AVAILABLE: " + upd, g_bold);
     if (end_page("SELECT", "CLOSE")) g_open = false;
 
     if (const SteamFriend* f = selected_person(friends, first)) {
@@ -897,6 +929,10 @@ static void page_start(const CoopStatus& st) {
     } else if (on_settings) {
         detail("SETTINGS");
         para(kAboutSettings);
+    } else if (on_update) {
+        detail("UPDATE AVAILABLE");
+        para("COOP: New update " + upd + " available.");
+        para("Press Enter or click to open the release page on GitHub.");
     } else if (g_sel == create) {
         detail("CREATE LOBBY");
         if (!problem.empty()) para("Without Steam you can still play together over LAN / DIRECT IP.");
@@ -1648,7 +1684,7 @@ void ui_init(const std::string& ini) {
         g_menu_key = n <= 9 ? K_F1 + n - 1 : n == 11 ? K_F11 : K_F12;
         g_menu_key_name = "F" + std::to_string(n);
     }
-    for (auto [name, on] : {std::pair{"discord_status", &g_show_discord}, std::pair{"steam_status", &g_show_steam}, std::pair{"epic_status", &g_show_epic}}) {
+    for (auto [name, on] : {std::pair{"discord_status", &g_show_discord}, std::pair{"steam_status", &g_show_steam}, std::pair{"epic_status", &g_show_epic}, std::pair{"check_updates", &g_check_updates}}) {
         char v[8] = {};
         GetPrivateProfileStringA("coop", name, "true", v, sizeof(v), ini.c_str());
         *on = _stricmp(v, "false") != 0;

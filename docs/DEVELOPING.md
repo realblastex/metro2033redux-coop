@@ -55,6 +55,7 @@ controls, `p` its parent, `h` its health.
 | `player_name` | empty | your name above your head in the other game and in the list of games on the local network; empty = your name in Steam, Epic Games or GOG |
 | `menu_key` | F7 | F1 to F12, not F10 (the game uses it) |
 | `discord_status`, `steam_status`, `epic_status` | true | whether Discord, Steam and Epic Games show friends what you play; the same as F7, SETTINGS |
+| `check_updates` | true | check GitHub Releases once on startup and show a notice if a newer version exists; notification only, the same as F7, SETTINGS |
 | `revive` | false | the host's rule: who is shot goes down and can be helped up; the same as IF ONE DIES in the menu |
 | `difficulty`, `survival` | 1, false | what NEW GAME was started with last (1 normal, 2 hardcore, 4 ranger, 5 ranger hardcore; the play style) |
 | `raw_mouse` | true | the view turns exactly as far as the mouse moves; false = with the game's smoothing and acceleration; the same as F7, SETTINGS |
