@@ -3,6 +3,10 @@
 </p>
 
 <p align="center">
+  <b>English</b> &middot; <a href="README.ru.md">Русский</a>
+</p>
+
+<p align="center">
   <code>early build</code> <code>2 or 3 players</code> <code>Windows x64</code> <code>Steam, Epic Games and GOG, Next-Gen update</code> <a href="LICENSE"><code>GPL-3.0</code></a>
 </p>
 
